@@ -20,6 +20,7 @@ fn Statement::position(self : Statement) -> String {
 ///|
 /// Keep diagnostics and the upstream parser on the same physical lines.
 fn policy_text(text : String, source : String) -> String raise Problem {
+  check_text_size(text, source)
   if text.split_once("\u0000") is Some((before, _)) {
     let line = before.split("\n").count()
     raise Invalid("\{source}:\{line}", "embedded NUL in rule text")
@@ -39,24 +40,31 @@ fn policy_text(text : String, source : String) -> String raise Problem {
 fn statements(text : String) -> Array[Statement] raise Problem {
   let result = []
   let lines = policy_text(text, "nft").split("\n")
-  for i, raw in lines.collect() {
+  for i, raw in lines {
     let line = i + 1
     let body = match raw.split_once("#") {
       Some((head, _)) => head
       None => raw
     }
-    let parts = body.replace_all(old="\t", new=" ").split(";").collect()
-    let shared = parts.iter().filter(p => !p.is_blank()).count() > 1
+    let body = body.replace_all(old="\t", new=" ")
+    let shared = body.split(";").filter(p => !p.is_blank()).take(2).count() > 1
     let mut start = 1
-    for part in parts {
+    for part in body.split(";") {
       let column = start + part.length() - part.trim_start(chars=" ").length()
       start += part.length() + 1
       let words = part
         .split(" ")
         .filter(s => !s.is_empty())
+        .take(33)
         .map(s => s.to_owned())
         .collect()
       if !words.is_empty() {
+        if result.length() >= MAX_STATEMENTS || words.length() > 32 {
+          raise Unsupported(
+            "nft:\{line}",
+            "limit of 16384 statements and 32 words per statement",
+          )
+        }
         let s : Statement = { line, column, shared, words, }
         if part.contains_any(chars="\\\"") {
           raise Unsupported(s.position(), "quotes and line continuations")

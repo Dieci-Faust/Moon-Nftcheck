@@ -2,6 +2,7 @@
 /// Keep iptables parsing and execution on the published public API.
 fn parse_reference(text : String) -> @fw.PolicyFile raise Problem {
   let text = policy_text(text, "iptables")
+  check_saved_size(text)
   let parsed = @fw.parse_iptables_v4(text)
   let filter = parsed.policy.find_table("filter")
   if filter is Some(table) {
@@ -166,12 +167,21 @@ fn trace_reference(
   policy : @fw.PolicyFile,
   q : Query,
   index : Int32,
+  budget : Budget,
 ) -> Decision raise Problem {
   guard @fw.Packet::new(V4(q.src), V4(q.dst), Tcp, q.sport, q.dport)
     is Some(packet) else {
     raise Invalid("packets[\{index}]", "invalid reference packet")
   }
-  let trace = @fw.trace_packet(policy, packet, "filter", "INPUT")
+  let max_steps = if budget.steps < 10_000 { budget.steps } else { 10_000 }
+  if max_steps <= 0 {
+    raise Unsupported("iptables packets[\{index}]", "batch trace limit reached")
+  }
+  let trace = @fw.trace_packet(policy, packet, "filter", "INPUT", max_steps~)
+  if trace.outcome is StepLimit && max_steps < 10_000 {
+    raise Unsupported("iptables packets[\{index}]", "batch trace limit reached")
+  }
+  budget.steps -= trace.steps.length()
   guard trace.stop_span is Some(span) else {
     raise Incomplete(
       "iptables packets[\{index}]",

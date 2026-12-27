@@ -70,6 +70,8 @@ jobs:
         run: python scripts/crosscheck.py
       - name: Check saved filter control flow and evidence
         run: python -B scripts/crosscheck_iptables.py
+      - name: Exercise bounded inputs and repeated workloads
+        run: python -B scripts/stress.py
       - name: Verify targeted MoonBit test failures on isolated source copies
         run: python scripts/mutations.py
       - name: Verify archived Linux evidence and guard behavior offline

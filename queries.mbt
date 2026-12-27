@@ -88,6 +88,7 @@ fn json_problem(text : String, err : @json.ParseError) -> Problem {
 
 ///|
 fn read_queries(text : String) -> Array[Query] raise Problem {
+  check_json_size(text)
   let json = @json.parse(
     text,
     reject_duplicate_keys=true,
@@ -97,6 +98,9 @@ fn read_queries(text : String) -> Array[Query] raise Problem {
   }
   guard json is Array(items) else {
     raise Invalid("packets", "expected a JSON array")
+  }
+  if items.length() > MAX_QUERIES {
+    raise Unsupported("packets", "more than 8192 queries")
   }
   if items.is_empty() {
     raise Incomplete("packets", "no queries")
@@ -140,7 +144,11 @@ fn Query::matches(self : Query, rule : NftRule) -> Bool {
 /// Merge the two ordered candidate lists without copying them. A wildcard
 /// may precede an exact port even on the same line, so compare statement
 /// order. The full network predicate still decides every candidate.
-fn Chain::decide(self : Chain, q : Query) -> Decision {
+fn Chain::decide(
+  self : Chain,
+  q : Query,
+  budget : Budget,
+) -> Decision raise Problem {
   let exact : ArrayView[NftRule] = match self.by_port.get(q.dport) {
     Some(rules) => rules[:]
     None => []
@@ -149,6 +157,7 @@ fn Chain::decide(self : Chain, q : Query) -> Decision {
   let mut i = 0
   let mut j = 0
   while i < general.length() && j < exact.length() {
+    budget.charge()
     let rule = if general[i].order < exact[j].order {
       let next = general[i]
       i += 1
@@ -165,6 +174,7 @@ fn Chain::decide(self : Chain, q : Query) -> Decision {
   // A single list (including the all-wildcard case) needs no merging.
   let tail = if i < general.length() { general[i:] } else { exact[j:] }
   for rule in tail {
+    budget.charge()
     if q.matches(rule) {
       return rule.decision
     }
@@ -186,12 +196,13 @@ pub fn Chain::evaluate(
     None => None
   }
   let rows = []
+  let budget = Budget::new()
   for i, query in queries {
     let iptables = match reference {
-      Some(policy) => Some(trace_reference(policy, query, i))
+      Some(policy) => Some(trace_reference(policy, query, i, budget))
       None => None
     }
-    rows.push({ nft: self.decide(query), iptables, })
+    rows.push({ nft: self.decide(query, budget), iptables, })
   }
   rows
 }

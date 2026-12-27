@@ -62,11 +62,44 @@ fn run(files : Array[String]) -> Unit {
 }
 
 ///|
+/// The worst case is three UTF-8 bytes per UTF-16 unit, plus one BOM.
+const MAX_FILE_BYTES = 6_291_459
+
+///|
+fn file_limit(i : Int32) -> Unit {
+  let source = ["nft", "packets", "iptables"][i]
+  fatal("unsupported \{source}: file exceeds 6291459 bytes")
+}
+
+///|
+#cfg(any(target="native", target="wasm"))
+async fn read_file(path : String, i : Int32) -> Bytes? {
+  guard @fs.kind(path, follow_symlink=true) is Regular else { return None }
+  let file = @fs.open(path, mode=ReadOnly)
+  defer file.close()
+  guard file.kind() is Regular else { return None }
+  let size = file.size()
+  if size < 0L {
+    return None
+  }
+  if size > MAX_FILE_BYTES.to_int64() {
+    file_limit(i)
+  }
+  let data = file.read_exactly(size.to_int())
+  let probe = FixedArray::make(1, b'\x00')
+  if file.read_into(probe.mut_view()) == 0 {
+    Some(data)
+  } else {
+    None
+  }
+}
+
+///|
 #cfg(any(target="native", target="wasm"))
 async fn main {
   let files = []
-  for path in paths(1) {
-    let bytes = Some(@fs.read_binary(path)) catch { _ => None }
+  for i, path in paths(1) {
+    let bytes = read_file(path, i) catch { _ => None }
     files.push(decode(path, bytes))
   }
   run(files)
@@ -74,11 +107,26 @@ async fn main {
 
 ///|
 /// Node >=22.3 supplies the same fs module in ES modules and CommonJS.
-/// Return a singleton even for a zero-byte file, and an empty array on I/O error.
+/// Empty on I/O error, two entries for an oversized file, singleton otherwise.
 #cfg(target="js")
-extern "js" fn read_node(path : String) -> FixedArray[Bytes] =
-  #| (path) => {
-  #|   try { return [process.getBuiltinModule("fs").readFileSync(path)] }
+extern "js" fn read_node(path : String, limit : Int32) -> FixedArray[Bytes] =
+  #| (path, limit) => {
+  #|   const fs = process.getBuiltinModule("fs")
+  #|   try {
+  #|     const fd = fs.openSync(path, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK)
+  #|     try {
+  #|       const info = fs.fstatSync(fd)
+  #|       if (!info.isFile()) return []
+  #|       if (info.size > limit) return [Buffer.alloc(0), Buffer.alloc(0)]
+  #|       const data = Buffer.alloc(info.size)
+  #|       for (let i = 0; i < data.length;) {
+  #|         const n = fs.readSync(fd, data, i, data.length - i, null)
+  #|         if (!n) return []
+  #|         i += n
+  #|       }
+  #|       return fs.readSync(fd, Buffer.alloc(1), 0, 1, null) ? [] : [data]
+  #|     } finally { fs.closeSync(fd) }
+  #|   }
   #|   catch { return [] }
   #| }
 
@@ -86,8 +134,12 @@ extern "js" fn read_node(path : String) -> FixedArray[Bytes] =
 #cfg(target="js")
 fn main {
   let files = []
-  for path in paths(2) {
-    files.push(decode(path, read_node(path).get(0)))
+  for i, path in paths(2) {
+    let result = read_node(path, MAX_FILE_BYTES)
+    if result.length() > 1 {
+      file_limit(i)
+    }
+    files.push(decode(path, result.get(0)))
   }
   run(files)
 }

@@ -82,6 +82,20 @@ fn inspect_batch(
 
 出错时诊断写入标准错误，不输出部分裁决。JSON 语法错误有位置时用 `packets:行:列`，行列从 1 开始，列按 UTF-16 码元计。查询字段诊断如 `packets[0].src` 使用从 0 开始的数组下标。输出序号从 1 开始。文件读取、UTF-8 和参数错误也退出 2。
 
+## 资源边界
+
+CLI 接受普通文件，每份最多 6,291,459 字节。文件读取会按大小分配并探测额外字节。以下上限适用于 CLI 和库，是本地离线检查的资源约定。
+
+| 输入或工作量 | 上限 |
+| --- | --- |
+| 每份解码文本 | 2,097,152 个 UTF-16 码元，规则文本在归一换行前计数 |
+| nft | 16,384 条非空语句，含声明和括号。每句最多 32 个词 |
+| 查询 | 8,192 项，JSON 嵌套 32 层，字符串以外的逗号最多 65,536 个 |
+| iptables | 128 条声明链，16,384 条非空非注释记录，65,536 个物理行 |
+| 每批计算 | nft 最多实际检查 8,388,608 条候选规则，iptables 累计最多追踪 1,048,576 步 |
+
+越过本地上限报 `unsupported`。上游每包 10,000 步的追踪上限仍报 `incomplete`。预检可能先于语法诊断，失败时不输出已算出的部分行，下一批重新计数。这些约束不承诺固定的内存占用或延迟。
+
 ## 验证与交接
 
 ```sh
@@ -100,12 +114,13 @@ moon info --target wasm,js
 ```sh
 python scripts/crosscheck.py
 python -B scripts/crosscheck_iptables.py
+python -B scripts/stress.py
 python scripts/mutations.py
 ```
 
 独立模型分别比对 nft 的 211 份策略、13,058 项查询和 4 项文件检查，以及 iptables 的 76 份策略、3,788 项查询和 5 个错误批次。变异脚本只在临时源码副本中逐一引入 20 处错误，检查对应的 MoonBit 断言能否发现它们。
 
-用 `python -B scripts/test_check_linux.py` 离线核对 [28 个共享样本](fixtures/official.json)与已记录的工具诊断。普通测试和 CI 不调用系统规则工具。另行复测 Linux 工具的环境要求与限制见[隔离检查说明](docs/linux-check.md)。
+[压力测试](scripts/stress.py)分别用 4,096 条不同端口规则和不限端口规则，重复回放 1,024 项查询并逐行核对，再单测末条命中与各个上限。耗时仅供参考。用 `python -B scripts/test_check_linux.py` 离线核对 [28 个共享样本](fixtures/official.json)与已记录的工具诊断。普通测试和 CI 不调用系统规则工具。另行复测 Linux 工具的环境要求与限制见[隔离检查说明](docs/linux-check.md)。
 
 [probe](probe/) 是附件原有的独立模块。在该目录另跑 `moon tree --json`、`moon check --target wasm --deny-warn`、`moon test --target wasm` 和 `moon test --target js`。它验证公共网络类型的复用，双栈探针通过不表示本项目支持 IPv6。
 

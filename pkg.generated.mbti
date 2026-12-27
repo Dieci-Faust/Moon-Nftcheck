@@ -1,0 +1,58 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Dieci-Faust/moon_nftcheck"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn parse_nft(String) -> Chain raise Problem
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror Problem {
+  Invalid(String, String)
+  Unsupported(String, String)
+  Incomplete(String, String)
+}
+pub fn Problem::to_string(Self) -> String
+
+// Types and methods
+pub struct Chain {
+  table : String
+  name : String
+  priority : Int32
+  policy : Decision
+  // private fields
+}
+pub fn Chain::evaluate(Self, String, iptables_v4? : String) -> Array[Finding] raise Problem
+
+#derive(Eq, @debug.Debug)
+pub struct Decision {
+  verdict : Verdict
+  origin : Origin
+  line : Int32
+}
+pub fn Decision::to_string(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub struct Finding {
+  nft : Decision
+  iptables : Decision?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Origin {
+  Rule
+  Policy
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Verdict {
+  Accept
+  Drop
+}
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,26 @@
+# moon-nftcheck 接手说明
+
+先读 [README](README.md)、[设计记录](docs/design.md)、[路线图](ROADMAP.md) 和[开发日志](docs/development-log.md)。当前模块名是 `Dieci-Faust/moon_nftcheck`，不要根据本地目录名更改模块名。当前版本只在本地开发。
+
+## 边界
+
+- 核心算法、语义、诊断和关键测试使用 MoonBit。JS 入口只负责 Node 文件读取。CLI 不直接实现策略语义。
+- 仅从 Mooncakes 引用 `Dieci-Faust/moon_fwcheck@0.3.0` 的根包。不得导入其 internal、依赖主仓路径、修改主仓，或引入其他配套仓作为运行前提。升级时先评审公开签名、诊断行为和回归样例。
+- 只用附件或合成输入。不得读取主机规则、集群凭据，修改防火墙或发包。外部工具验证和隔离内核试验另行授权。不要自动推送、建远端、打标签或发布。
+- 先验证整个候选文本，再求值。未知条件不能跳过，信息不足不能归入 DROP。不得根据一次 accept 推断多链的最终裁决。两侧行号分别引用。
+- 先写预期、边界和反例。重要阶段在提交前安排未参与实现的子智能体独立审核，记录复现、处理结论和复测结果。
+
+## 文件与验证
+
+| 文件 | 责任 |
+| --- | --- |
+| `model.mbt`、`parser.mbt` | 诊断、基础链、规则和带行号解析 |
+| `queries.mbt`、`reference.mbt` | 有序查询、nft 匹配及可选 iptables 追踪 |
+| `cmd/main/` | 参数、严格 UTF-8 输入、输出和退出码 |
+| `scenario_test.mbt`、`fixtures/` | 手写预期与反例。`moon.pkg` 用 `moon tool embed` 将三份原始文件生成仅供测试的字符串 |
+| `probe/` | 独立模块，验证注册表调用。根目录测试不会替它运行 |
+| `pkg.generated.mbti` | 用 `moon info` 更新并审阅差异。不要手改生成文件 |
+
+在根目录和 probe 目录分别执行 `moon tree --json`，确认来源为 registry、版本为 0.3.0。按 README 运行两端检查和测试，以及 release 产物的四包回放，逐行比对 `fixtures/expected.txt`。原始输入修改后同步审查手写预期，不要用当前实现直接重写预期。
+
+[CI 工作流](.github/workflows/ci.yml) 使用 Windows、Linux 和 Apple Silicon macOS。仅把有实际运行记录的平台标为通过。Wasm 和 JS 共用实现，单独报告结果。新增阶段写入开发日志，列出未验证范围。仓库不跟踪 `.mooncakes/`、`_build/` 或自动生成的 `fixture_*_test.mbt`。

@@ -1,0 +1,4 @@
+#1 nft=DROP rule L5 iptables=DROP rule L7
+#2 nft=ACCEPT rule L4 iptables=ACCEPT rule L6
+#3 nft=DROP policy L3 iptables=DROP policy L3
+#4 nft=ACCEPT rule L6 iptables=ACCEPT rule L8

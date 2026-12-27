@@ -1,0 +1,93 @@
+# moon-nftcheck
+
+一个独立的 MoonBit 离线检查器。给定一条 IPv4 nftables input 基础链和有序的 TCP 查询，它会指出每项查询命中的规则或默认策略，并标出原文行号。可以另外提供一份 iptables 保存文件，查看同一组查询在 `filter/INPUT` 的停止位置。
+
+这个版本只处理[首轮样例](fixtures/input.nft)所需的子集。程序只读传入的本地文件，不读取主机规则，不修改防火墙，不发送测试包。
+
+## 从源码运行
+
+安装 [MoonBit 稳定工具链](https://www.moonbitlang.com/download/) 和 Node.js 26（JS 入口需要 `process.getBuiltinModule`，支持 Node 22.3 以上）。以下命令在仓库根目录运行。首次解析依赖需要 Mooncakes 网络访问或已填充的本地缓存。
+
+```sh
+moon update
+moon tree --json
+moon run cmd/main --target wasm -- fixtures/input.nft fixtures/packets.json fixtures/after.v4
+```
+
+依赖树中应只有一个 `Dieci-Faust/moon_fwcheck`，来源为 `registry`、版本为 `0.3.0`。本项目无须主仓源码或其他配套仓。可省略最后一个参数，仅运行 nft 侧。
+
+```sh
+moon run cmd/main --target js -- fixtures/input.nft fixtures/packets.json
+```
+
+三参数示例的输出如下。
+
+```text
+#1 nft=DROP rule L5 iptables=DROP rule L7
+#2 nft=ACCEPT rule L4 iptables=ACCEPT rule L6
+#3 nft=DROP policy L3 iptables=DROP policy L3
+#4 nft=ACCEPT rule L6 iptables=ACCEPT rule L8
+```
+
+第 1 项是 Redis 规则明确拒绝，第 2 项是 HTTPS 规则放行，第 3 项是外部 SSH 落到默认拒绝。第 4 项的源地址 `192.0.2.10` 属于管理网，两侧分别命中第 6、8 行。只将 nft 侧的 `192.0.2.0/24` 改为 `192.0.2.0/30`，第 4 项就会变成 `nft=DROP policy L3 iptables=ACCEPT rule L8`。
+
+每一列的行号只指向本列文件。四包结果一致仅说明这四项查询在指定入口上的表现。没有执行 `nft --check`、`iptables-restore --test` 或内核逐包实测。
+
+## 构建与独立使用
+
+```sh
+moon build --target wasm --release --deny-warn
+moon build --target js --release --deny-warn
+moonrun _build/wasm/release/build/cmd/main/main.wasm fixtures/input.nft fixtures/packets.json
+node _build/js/release/build/cmd/main/main.js fixtures/input.nft fixtures/packets.json
+```
+
+本地安装可直接把其中一个产物复制到自己的工具目录，分别命名为 `moon-nftcheck.wasm` 或 `moon-nftcheck.cjs`。在任意目录用 `moonrun` 或 `node` 启动，路径相对当前工作目录解析。运行产物不需要 Mooncakes、源码或 C 编译器。当前项目尚未发布到 Mooncakes。
+
+库的[公共接口](pkg.generated.mbti)提供 `parse_nft` 和 `Chain::evaluate`。两者接收的是文本内容。以下示例假定调用包已将根包导入为 `@nft`。
+
+```moonbit
+fn inspect_batch(
+  rules : String,
+  packets : String,
+  reference : String?,
+) -> Array[@nft.Finding] raise @nft.Problem {
+  let chain = @nft.parse_nft(rules)
+  chain.evaluate(packets, iptables_v4?=reference)
+}
+```
+
+## 输入和结果边界
+
+- 文件使用 UTF-8。按样例排版，`table ip NAME {` 和 `chain NAME {` 各占一行，两个右花括号分别独立成行。简单名称以英文字母开头，后续可含数字和下划线。接受空行、制表符、`#` 行注释和 LF/CRLF。
+- 只接受 `type filter hook input priority N` 和接下来的显式 `policy accept` 或 `policy drop`。N 为规范的有符号十进制 Int32 或 `filter`（0）。语句用分号或换行分隔。
+- 规则形式为 `[ip saddr IPv4/CIDR] [tcp dport PORT] accept|drop`，条件按此顺序结合，允许无条件裁决。端口为单个十进制数 0–65535。首个命中决定当前链结果，无命中才引用策略。
+- [查询](fixtures/packets.json)为非空 JSON 数组。每项恰好包含 `src`、`dst` 两个 IPv4 地址字符串、`proto` 值 `"tcp"`、`sport` 和 `dport` 两个 0–65535 的十进制整数。保留顺序和重复项。
+- [对照](fixtures/after.v4)只接受单个显式 `*filter` 表，须声明 `:INPUT` 策略并以 `COMMIT` 结束。只追踪 INPUT。未建模的匹配、接口信息不足和 REJECT 均不转换为 DROP。
+- 其他表或链、ip6/inet、集合、服务名、跳转、连接状态等均在 nft 首轮模型之外。后续基础链仍可能拒绝已被当前链接受的包，因此必须先检查全文。当前检查器只识别约定文法，无法替代 nft 的语法检查。
+
+| 状态 | 示例 | CLI 行为 |
+| --- | --- | --- |
+| 确定裁决 | `DROP rule L5`、`ACCEPT policy L3` | 按原顺序输出完整批次，退出 0 |
+| `invalid` | CIDR 越界、JSON 格式错误 | 给出位置和原因，退出 2 |
+| `unsupported` | 第二条链、命名集合 | 给出位置和原因，退出 2 |
+| `incomplete` | 缺少查询字段、对照缺少 COMMIT | 给出位置和原因，退出 2 |
+
+出错时诊断写入标准错误，不输出部分裁决。查询诊断如 `packets[0].src` 使用从 0 开始的数组下标。输出序号和文件行号从 1 开始。文件读取、UTF-8 和参数错误也退出 2。
+
+## 验证与交接
+
+```sh
+moon fmt --check
+moon check --target wasm --deny-warn
+moon test --target wasm --deny-warn
+moon check --target js --deny-warn
+moon test --target js --deny-warn
+moon info --target wasm,js
+```
+
+[probe](probe/) 是附件原有的独立模块。在该目录另跑 `moon tree --json`、`moon check --target wasm --deny-warn`、`moon test --target wasm` 和 `moon test --target js`。它验证公共网络类型的复用，双栈探针通过不表示本项目支持 IPv6。
+
+[架构与前期调研](docs/design.md) · [路线图](ROADMAP.md) · [接手说明](agent.md) · [开发日志](docs/development-log.md) · [三平台 CI](.github/workflows/ci.yml)
+
+`after.v4` 与 `packets.json` 来自 [Moon-Fwcheck v0.3.0](https://github.com/Dieci-Faust/Moon-Fwcheck/tree/v0.3.0/examples/compare)，`input.nft` 和 probe 来自用户交接包。保留[上游 Apache-2.0 许可文本](docs/licenses/Moon-Fwcheck-LICENSE.txt)。本项目自身的发布许可尚未指定。

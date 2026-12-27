@@ -1,0 +1,42 @@
+import {
+  "Dieci-Faust/moon_fwcheck" @fw,
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+}
+
+import {
+  "moonbitlang/core/test",
+} for "test"
+
+rule(
+  name: "nft",
+  command: "moon tool embed --text -i $input -o $output --name sample_nft",
+)
+
+rule(
+  name: "queries",
+  command: "moon tool embed --text -i $input -o $output --name sample_queries",
+)
+
+rule(
+  name: "reference",
+  command: "moon tool embed --text -i $input -o $output --name sample_reference",
+)
+
+dev_build(
+  rule: "nft",
+  input: "fixtures/input.nft",
+  output: "fixture_nft_test.mbt",
+)
+
+dev_build(
+  rule: "queries",
+  input: "fixtures/packets.json",
+  output: "fixture_queries_test.mbt",
+)
+
+dev_build(
+  rule: "reference",
+  input: "fixtures/after.v4",
+  output: "fixture_reference_test.mbt",
+)

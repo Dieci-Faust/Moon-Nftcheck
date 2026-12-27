@@ -1,0 +1,64 @@
+name: MoonBit CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-check:
+    name: Wasm and JS on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+      - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+        with:
+          version: latest
+      - name: Verify the registry dependency in both modules
+        run: |
+          moon version --all
+          node --version
+          moon update
+          for dir in probe .; do
+            (cd "$dir" && moon tree --json) | node -e '
+              const tree = JSON.parse(require("node:fs").readFileSync(0, "utf8"))
+              const deps = tree.modules.filter(m => m.name === "Dieci-Faust/moon_fwcheck")
+              console.log(deps)
+              if (deps.length !== 1 || deps[0].source.kind !== "registry" ||
+                  deps[0].version !== "0.3.0") process.exit(1)'
+          done
+      - name: Run the independent dependency probe
+        working-directory: probe
+        run: |
+          moon check --target wasm --deny-warn
+          moon test --target wasm
+          moon test --target js
+      - name: Check the library and replay the fixtures
+        run: |
+          moon fmt --check
+          for backend in wasm js; do
+            moon check --target "$backend" --deny-warn
+            moon test --target "$backend" --deny-warn
+            moon build --target "$backend" --release --deny-warn
+            moon run cmd/main --target "$backend" --release -- \
+              fixtures/input.nft fixtures/packets.json fixtures/after.v4 \
+              | tr -d '\r' | diff -u fixtures/expected.txt -
+          done
+          moon info --target wasm,js
+          git diff --exit-code -- '*.mbti'

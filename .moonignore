@@ -1,0 +1,14 @@
+# Mooncakes 在解压后直接检查测试源码，需随包提供 dev_build 生成的四份样例。
+/*
+!/moon.mod
+!/moon.pkg
+!/*.mbt
+!/pkg.generated.mbti
+!/LICENSE
+!/*.md
+!/cmd/
+!/docs/
+!/fixtures/
+!/scripts/
+__pycache__/
+*.pyc

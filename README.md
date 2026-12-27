@@ -1,10 +1,29 @@
 # moon-nftcheck
 
-[![三平台 CI](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/workflows/ci.yml) · [MIT License](LICENSE)
+[![三平台 CI](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/workflows/ci.yml) · [Mooncakes](https://mooncakes.io/docs/Dieci-Faust/moon_nftcheck) · [MIT 许可证](LICENSE)
 
-一个独立的 MoonBit 离线检查器。给定 IPv4 nftables input 基础链和有序的 TCP 查询，它会指出每项查询命中的规则或默认策略，并标出原文行号。可以另外提供一份 iptables 保存文件，查看同一组查询在 `filter/INPUT` 的停止位置。
+基于 MoonBit 的 IPv4 nftables 离线检查器。可追踪 TCP 查询在多条 input 基础链中的裁决路径，并与 iptables 的 INPUT 链对照。
 
-默认模式保留[单链样例](fixtures/input.nft)的行为，`--multi` 可在同一输入文件中追踪多张表、多个 input 基础链。程序只读传入的本地文件，不读取主机规则，不修改防火墙，不发送测试包。
+默认模式按[单链样例](fixtures/input.nft)逐项列出命中的规则或默认策略及原文行号。加上 `--multi` 可追踪多张表中的基础链。另传一份 iptables 保存文件即可查看同一组查询在 `filter/INPUT` 的停止位置。程序只读传入的本地文件，不读取主机规则，不修改防火墙，不发送测试包。
+
+## 从 Mooncakes 引入
+
+在使用方的 MoonBit 模块根目录运行以下命令。
+
+```sh
+moon update
+moon add Dieci-Faust/moon_nftcheck@0.1.0
+```
+
+在调用方的 `moon.pkg` 中导入根包。Mooncakes 会一并解析 `Dieci-Faust/moon_fwcheck@0.3.0`。
+
+```moonbit
+import {
+  "Dieci-Faust/moon_nftcheck" @nft,
+}
+```
+
+将规则和查询的文本内容传给 `@nft.parse_nft(rules).evaluate(packets)`。多链输入使用 `@nft.parse_ruleset(rules).evaluate(packets)`。完整签名见[公共接口](pkg.generated.mbti)。
 
 ## 从源码运行
 
@@ -68,7 +87,7 @@ moonrun _build/wasm/release/build/cmd/main/main.wasm fixtures/input.nft fixtures
 node _build/js/release/build/cmd/main/main.js fixtures/input.nft fixtures/packets.json
 ```
 
-本地安装可直接把其中一个产物复制到自己的工具目录，分别命名为 `moon-nftcheck.wasm` 或 `moon-nftcheck.cjs`。在任意目录用 `moonrun` 或 `node` 启动，路径相对当前工作目录解析。运行产物不需要 Mooncakes、源码或 C 编译器。当前项目尚未发布到 Mooncakes。
+本地安装可直接把其中一个产物复制到自己的工具目录，分别命名为 `moon-nftcheck.wasm` 或 `moon-nftcheck.cjs`。在任意目录用 `moonrun` 或 `node` 启动，路径相对当前工作目录解析。运行产物不需要 Mooncakes、源码或 C 编译器。
 
 库的[公共接口](pkg.generated.mbti)提供 `parse_nft` 和 `Chain::evaluate`。两者接收的是文本内容。以下示例假定调用包已将根包导入为 `@nft`。
 
@@ -146,9 +165,9 @@ python scripts/mutations.py
 
 [压力测试](scripts/stress.py)分别用 4,096 条不同端口规则和不限端口规则，重复回放 1,024 项查询并逐行核对，再单测末条命中与各个上限。耗时仅供参考。用 `python -B scripts/test_check_linux.py` 离线核对 [28 个共享样本](fixtures/official.json)与已记录的工具诊断。普通测试和 CI 不调用系统规则工具。另行复测 Linux 工具的环境要求与限制见[隔离检查说明](docs/linux-check.md)。
 
-[probe](probe/) 是附件原有的独立模块。在该目录另跑 `moon tree --json`、`moon check --target wasm --deny-warn`、`moon test --target wasm` 和 `moon test --target js`。它验证公共网络类型的复用，双栈探针通过不表示本项目支持 IPv6。
+[probe](https://github.com/Dieci-Faust/Moon-Nftcheck/tree/main/probe) 是源码仓库中独立的验证模块，不随 Mooncakes 包分发。在该目录另跑 `moon tree --json`、`moon check --target wasm --deny-warn`、`moon test --target wasm` 和 `moon test --target js`。它验证公共网络类型的复用，双栈探针通过不表示本项目支持 IPv6。
 
-[架构与前期调研](docs/design.md) · [兼容性与依据](docs/compatibility.md) · [多链语义](docs/multichain.md) · [路线图](ROADMAP.md) · [接手说明](agent.md) · [开发日志](docs/development-log.md) · [三平台 CI](.github/workflows/ci.yml)
+[架构与前期调研](docs/design.md) · [兼容性与依据](docs/compatibility.md) · [多链语义](docs/multichain.md) · [路线图](ROADMAP.md) · [接手说明](agent.md) · [开发日志](docs/development-log.md) · [三平台 CI](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/workflows/ci.yml)
 
 ## 许可证
 

@@ -66,6 +66,24 @@ jobs:
           moon info --target wasm,js
           # Ignore the rc1/rc3 banner change, but keep checking signatures.
           git diff --exit-code -I"^// Generated (using \`moon info\`|file), DON'T EDIT IT$" -- '*.mbti'
+      - name: Check the Mooncakes source archive without publishing
+        run: |
+          moon package
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          archive, = Path("_build/publish").glob("*.zip")
+          with ZipFile(archive) as package:
+              for name in ("nft", "queries", "reference", "official"):
+                  path = Path(f"fixture_{name}_test.mbt")
+                  if package.read(path.name) != path.read_bytes():
+                      raise SystemExit(f"Stale test fixture in package: {path}")
+              for path in ("LICENSE", "docs/licenses/Moon-Fwcheck-LICENSE.txt"):
+                  package.getinfo(path)
+              if any(p.startswith(("probe/", "_build/", ".mooncakes/")) for p in package.namelist()):
+                  raise SystemExit("Unexpected module or cache in package")
+          PY
       - name: Cross-check both release CLIs against independent IPv4 expectations
         run: python scripts/crosscheck.py
       - name: Check saved filter control flow and evidence

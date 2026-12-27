@@ -32,4 +32,6 @@
 
 在根目录和 probe 目录分别执行 `moon tree --json`，确认来源为 registry、版本为 0.3.0。按 README 运行两端检查和测试，以及 release 产物的四包回放，逐行比对 `fixtures/expected.txt`。原始输入修改后同步审查手写预期，不要用当前实现直接重写预期。
 
-[CI 工作流](.github/workflows/ci.yml) 使用 Windows、Linux 和 Apple Silicon macOS。仅把有实际运行记录的平台标为通过。Wasm 和 JS 共用实现，单独报告结果。新增阶段写入开发日志，列出未验证范围。仓库不跟踪 `.mooncakes/`、`_build/` 或自动生成的 `fixture_*_test.mbt`。
+[CI 工作流](https://github.com/Dieci-Faust/Moon-Nftcheck/blob/main/.github/workflows/ci.yml) 使用 Windows、Linux 和 Apple Silicon macOS。仅把有实际运行记录的平台标为通过。Wasm 和 JS 共用实现，单独报告结果。新增阶段写入开发日志，列出未验证范围。仓库不跟踪 `.mooncakes/`、`_build/` 或自动生成的 `fixture_*_test.mbt`。
+
+Mooncakes 解压后检查测试源码时不会重新执行 `dev_build`。`.moonignore` 单独控制发布内容，须保留四个生成文件和两份许可证，排除独立模块 `probe/` 和缓存。更改样例或打包范围时先用 `moon package` 检查归档。CI 不登录、不发布。仅在用户明确要求发布时执行注册表预检和上传。

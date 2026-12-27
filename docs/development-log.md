@@ -19,7 +19,7 @@
 
 ### 本地验证
 
-Windows，moon `0.1.20261126`，moonc `v1.0.0-rc1+3c0520448`，Node.js `26.13.0`。在仅从 Git 暂存区导出的新目录中重跑 [CI](../.github/workflows/ci.yml) 的命令，使用本地 Mooncakes 缓存，按两个目标分别记录。
+Windows，moon `0.1.20261126`，moonc `v1.0.0-rc1+3c0520448`，Node.js `26.13.0`。在仅从 Git 暂存区导出的新目录中重跑 [CI](https://github.com/Dieci-Faust/Moon-Nftcheck/blob/main/.github/workflows/ci.yml) 的命令，使用本地 Mooncakes 缓存，按两个目标分别记录。
 
 | 项目 | Wasm | JS |
 | --- | --- | --- |
@@ -133,3 +133,13 @@ Windows 本地两端各通过 98 项测试、严格检查、构建、四包回�
 [多链模式](multichain.md)在相同优先级内区分必经与可能到达的链，按组终止，只对已到达的组记录次序是否已知。优化者扩充逐字段对照及按行读取的大批次边界，验证者以六种排列和跨表案例验证路径，审查者核对必经条件、提前停止和预算。旧实现在两端均未通过四项同级测试。交叉复核发现默认字符串比较按长度优先，改用字典序仅用于展示。新增五个变异，检查极值比较、多个拒绝时的必经与终止判定、跨组次序和展示排序。
 
 Windows 本地从干净副本重放 CI 命令。Wasm 和 JS 各通过 102 项 MoonBit 测试、probe 1 项、严格检查、release 构建、四包回放、211 份单链策略的 13,058 项差分、76 份对照策略的 3,788 项差分、32 项压力边界及 25 处变异。多链 98 份策略、1,782 项完整路径中有 727 项存在多种可能次序。同级和不同级的 128 链 × 512 项均通过，513 项触发上限且无部分输出。另有 5 项离线存档测试。Native 仅静态检查。未运行本轮远端 CI 或真实流量实测。
+
+## 2026-12-27 · M2.5 至 M3.3 远端复核
+
+按提交依次检查 Windows、Linux 和 macOS。[M2.5](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/runs/52072745089)、[M2.6](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/runs/52073025389)、[M3.1](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/runs/52073298943) 三平台均通过。M3.2 首次运行时，远端 MoonBit rc3 对全部字段私有的公开结构体报告 0102，本机 rc1 未提示。保留严格检查，将 Ruleset 声明为不透明类型，生成签名变为 `type Ruleset`。原有解析与求值方法不变。两位审阅者复核了封装和下游调用。[M3.2 修复](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/runs/52074125964)与 [M3.3](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/runs/52074544528) 在三平台均通过。
+
+## 2026-12-27 · Mooncakes 0.1.0 发布准备
+
+统一模块与 README 的中文简介，补充下游安装和根包导入示例。首次 `moon publish --dry-run` 在解压后检查失败。打包默认沿用 Git 忽略规则，遗漏了四个自动生成的测试样例，导致测试源码中 157 处引用无法解析。改用 `.moonignore` 单独选择发布内容，保留全部测试、样例与两份许可证，排除独立的 `probe/` 和缓存。CI 用 `moon package` 检查归档，不上传。
+
+修复后本机注册表预检通过，解压后的 Wasm 和 JS 各通过 102 项测试。两位审阅者独立核对归档与安装说明。Windows 干净副本复跑含打包检查的 CI 命令通过。实际发布后须从仓库外新建模块，只直接添加 `Dieci-Faust/moon_nftcheck@0.1.0`，检查两项依赖均来自注册表，并在 Wasm 和 JS 复测不同优先级与同级路径。

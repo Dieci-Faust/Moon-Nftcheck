@@ -32,6 +32,8 @@ pub struct Decision {
   verdict : Verdict
   origin : Origin
   line : Int32
+  column : Int32
+  // private fields
 }
 pub fn Decision::to_string(Self) -> String
 

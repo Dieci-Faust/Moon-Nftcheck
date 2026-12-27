@@ -27,6 +27,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
       - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
         with:
           version: latest
@@ -61,5 +64,7 @@ jobs:
               | tr -d '\r' | diff -u fixtures/expected.txt -
           done
           moon info --target wasm,js
-          # MoonBit rc1 and rc3 differ only in their generated-file banner.
+          # Ignore the rc1/rc3 banner change, but keep checking signatures.
           git diff --exit-code -I"^// Generated (using \`moon info\`|file), DON'T EDIT IT$" -- '*.mbti'
+      - name: Cross-check both release CLIs against independent IPv4 expectations
+        run: python scripts/crosscheck.py

@@ -36,4 +36,33 @@ Windows，moon `0.1.20261126`，moonc `v1.0.0-rc1+3c0520448`，Node.js `26.13.0`
 
 根据项目所有者的后续要求，建立 [Dieci-Faust/Moon-Nftcheck](https://github.com/Dieci-Faust/Moon-Nftcheck)，默认分支为 `main`。项目采用 [MIT](../LICENSE)，保留 Moon-Fwcheck 的 [Apache-2.0 许可](licenses/Moon-Fwcheck-LICENSE.txt)。本次上传不包含 Mooncakes 发布或版本标签。
 
-[首次 GitHub Actions 运行](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/runs/52064373364) 使用 moon `0.1.20261218` 和 moonc `v1.0.0-rc3`。Windows、Linux 和 macOS 上，Wasm 与 JS 各通过 probe 1 项、主模块 13 项、release 构建和四包回放。作业最终失败，原因是 rc3 在两个 `.mbti` 文件中更改了生成注释。CI 的 Git 差异检查仅豁免 rc1 和 rc3 的两种自动生成注释，继续检查公开签名。每次提交的最终结果见[三平台工作流](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/workflows/ci.yml)。
+CI 的 Git 差异检查仅豁免 rc1 和 rc3 的两种自动生成注释，继续检查公开签名。提交 `f4f411b` 的 [GitHub Actions 运行](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/runs/52064615743) 在 Windows、Linux 和 macOS 上均通过。
+
+## 2026-12-27 · M1.1 · 核心判定与来源定位
+
+**问题复现与处理**
+
+- 先写回归确认旧实现接受了 `chain drop`，误分了重复策略与缺失操作数，并且同一行两条规则的裁决来源无法区分。按 [nftables 1.1.3 的语法边界](design.md) 检查简单名称，区分非法声明和未支持的合法条件。新增 `Decision.column` 表示从 1 开始的来源列。nft 同行规则在 CLI 上增加列号，原四包输出不变。
+- 对照组中，早期 ACCEPT 曾掩盖后续错误跳转。用 Moon-Fwcheck 0.3.0 的公开拓扑接口一次检查全表。无效目标、循环、未建模扩展、接口信息缺失分别报告，额外表定位到自身表头。
+- 为 nft 规则建立目的端口索引。查询时按原语句顺序合并不限端口的规则和当前端口的规则，避免为每个包扫描其他端口。每次命中仍需经过公开的网络谓词。
+- 两位独立审核者复核后，补齐了 255/256 字节名称边界、不带终结动作的缺值语句、匹配值位置出现裁决词和对照文本中孤立 CR 的处理。新增边界先复现再修复。
+
+**验证记录**
+
+- Windows 本地 Wasm 和 JS 各通过 32 项 MoonBit 测试。两种 release 产物各通过 11 项 CLI 检查。Native 仅做静态检查。
+- 新增 [独立参考脚本](../scripts/crosscheck.py) 并接入 CI。固定种子 137，13 份策略、每端 386 项查询，逐项核对顺序、动作、来源及行号。审核者另行抽查了同行规则、混合缩进与 CRLF，每端 12,800 项，均与独立模型相符。
+- 在隔离副本中逐个注入五种改动，分别颠倒候选规则先后、互换源与目的端口、跳过 FW005、隐藏同行列号、允许保留词。两个后端均触发了对应回归断言。恢复后重新通过 32 项测试。
+- Playgrounds `0918888` 的 minimal-consumer 隔离副本使用本地工作区载入本项目，保留 Moon-Fwcheck 的注册表依赖，原有测试与新调用合计每端 6 项通过。尚未通过 Mooncakes 安装本项目。未向 Playgrounds 写入改动。
+- 本轮只做本地离线验证。未执行系统规则检查、内核试验、远端工作流或发布。
+
+**端口索引抽测**
+
+同机、同一套本地工具链和 release 模式。以加入端口索引前的 M1.1 线性实现为基准。每批 1,024 条 TCP 查询，目的端口从 5000、6000、65535 中选取，均落到默认 DROP。旧版和新版交替运行，各预热一次，再取五次进程总耗时中位数，含启动、解析和输出。逐行核对全部裁决。
+
+| 规则场景 | Wasm 线性 → 索引 | JS 线性 → 索引 |
+| --- | ---: | ---: |
+| 4,096 个不同目的端口，均不匹配 | 508.35 → 67.93 ms | 142.07 → 109.66 ms |
+| 4,096 条仅限来源的规则，均不匹配 | 483.42 → 477.26 ms | 120.17 → 120.33 ms |
+| 3 条规则 | 44.64 → 45.28 ms | 64.79 → 63.71 ms |
+
+第一组可以跳过所有无关端口。后两组的耗时接近，实测结果仅适用于这些合成输入。

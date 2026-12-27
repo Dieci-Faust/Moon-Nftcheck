@@ -1,0 +1,115 @@
+///|
+fn reference_issue(text : String) -> @moon_nftcheck.Problem raise {
+  let chain = @moon_nftcheck.parse_nft(sample_nft)
+  @test.expect_error(() => chain.evaluate(sample_queries, iptables_v4=text))
+}
+
+///|
+test "CRLF preserves saved locations, a bare CR is invalid even in a comment" {
+  let text = sample_reference.replace_all(old="\n", new="\r\n")
+  let chain = @moon_nftcheck.parse_nft(sample_nft)
+  let rows = chain.evaluate(sample_queries, iptables_v4=text)
+  assert_eq(rows[3].iptables.unwrap().line, 8)
+  assert_true(reference_issue("# comment\r" + text) is Invalid("iptables:1", _))
+  assert_true(
+    reference_issue(text.replace(old="*filter\r\n", new="*filter\r"))
+    is Invalid("iptables:2", _),
+  )
+}
+
+///|
+test "an earlier ACCEPT does not excuse unresolved or illegal chain targets" {
+  for action in ["-g MISSING", "-j MISSING", "-j INPUT", "-g NFQUEUE"] {
+    let text = "*filter\n:INPUT DROP [0:0]\n-A INPUT -j ACCEPT\n-A INPUT \{action}\nCOMMIT\n"
+    let err = reference_issue(text)
+    assert_true(err is Invalid("iptables:4", why) && why.contains("FW005"))
+  }
+}
+
+///|
+test "the filter graph must be acyclic even if no sample reaches the cycle" {
+  let text =
+    #|*filter
+    #|:INPUT DROP [0:0]
+    #|:A - [0:0]
+    #|:B - [0:0]
+    #|-A INPUT -j ACCEPT
+    #|-A INPUT -j A
+    #|-A A -g B
+    #|-A B -j A
+    #|COMMIT
+  let err = reference_issue(text)
+  assert_true(err is Invalid("iptables:8", why) && why.contains("FW004"))
+}
+
+///|
+test "unreachable chains and shadowed rules alone are not malformed" {
+  let text =
+    #|*filter
+    #|:INPUT DROP [0:0]
+    #|:SPARE - [0:0]
+    #|:CHECK - [0:0]
+    #|-A INPUT -j CHECK
+    #|-A CHECK -j ACCEPT
+    #|-A CHECK -j DROP
+    #|COMMIT
+  let chain = @moon_nftcheck.parse_nft(sample_nft)
+  let rows = chain.evaluate(sample_queries, iptables_v4=text)
+  assert_true(
+    rows.all(row => row.iptables.unwrap().to_string() == "ACCEPT rule L6"),
+  )
+}
+
+///|
+test "the extra table is located whether it precedes or follows filter" {
+  let nat = "*nat\n:PREROUTING ACCEPT [0:0]\nCOMMIT\n"
+  let filter = "*filter\n:INPUT DROP [0:0]\nCOMMIT\n"
+  assert_true(reference_issue(filter + nat) is Unsupported("iptables:4", _))
+  assert_true(reference_issue(nat + filter) is Unsupported("iptables:1", _))
+  assert_true(reference_issue(filter + filter) is Invalid("iptables:4", _))
+}
+
+///|
+test "a known extension is not a missing chain or an interface" {
+  let text = "*filter\n:INPUT DROP [0:0]\n-A INPUT -p tcp --dport 443 -j NFQUEUE\nCOMMIT\n"
+  let err = reference_issue(text)
+  assert_true(
+    err is Unsupported("iptables:3 packets[1]", why) && why.contains("NFQUEUE"),
+  )
+  let iface = reference_issue(
+    text.replace(old="-j NFQUEUE", new="-i lan0 -j ACCEPT"),
+  )
+  assert_true(
+    iface is Incomplete("iptables:3 packets[1]", why) &&
+    why.contains("interface"),
+  )
+}
+
+///|
+test "an unmodeled match names the unsupported condition on the actual query" {
+  let text =
+    #|*filter
+    #|:INPUT DROP [0:0]
+    #|-A INPUT -p tcp --dport 443 -m conntrack --ctstate ESTABLISHED -j ACCEPT
+    #|COMMIT
+  let err = reference_issue(text)
+  assert_true(
+    err is Unsupported("iptables:3 packets[1]", why) &&
+    why.contains("conntrack"),
+  )
+}
+
+///|
+test "reference columns point to the saved declaration and rule" {
+  let text =
+    #|*filter
+    #|  :INPUT DROP [0:0]
+    #|    -A INPUT -p tcp --dport 443 -j ACCEPT
+    #|COMMIT
+  let chain = @moon_nftcheck.parse_nft(sample_nft)
+  let rows = chain.evaluate(sample_queries, iptables_v4=text)
+  let policy = rows[0].iptables.unwrap()
+  let rule = rows[1].iptables.unwrap()
+  assert_eq((policy.to_string(), policy.column), ("DROP policy L2", 3))
+  assert_eq((rule.to_string(), rule.column), ("ACCEPT rule L3", 5))
+}

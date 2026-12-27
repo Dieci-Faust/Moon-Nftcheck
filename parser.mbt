@@ -3,30 +3,60 @@
 /// newline separates statements. Braces must occupy the documented positions.
 priv struct Statement {
   line : Int32
+  column : Int32
+  shared : Bool
   words : Array[String]
+}
+
+///|
+fn Statement::position(self : Statement) -> String {
+  if self.shared {
+    "nft:\{self.line}:\{self.column}"
+  } else {
+    "nft:\{self.line}"
+  }
+}
+
+///|
+/// Keep diagnostics and the upstream parser on the same physical lines.
+fn policy_text(text : String, source : String) -> String raise Problem {
+  if !text.contains_char('\r') {
+    return text
+  }
+  let normalized = text.replace_all(old="\r\n", new="\n")
+  if normalized.split_once("\r") is Some((before, _)) {
+    let line = before.split("\n").count()
+    raise Invalid("\{source}:\{line}", "expected LF or CRLF")
+  }
+  normalized
 }
 
 ///|
 fn statements(text : String) -> Array[Statement] raise Problem {
   let result = []
-  for i, raw in text.split("\n").collect() {
+  let lines = policy_text(text, "nft").split("\n")
+  for i, raw in lines.collect() {
     let line = i + 1
     let body = match raw.split_once("#") {
       Some((head, _)) => head
       None => raw
     }
-    let body = body.trim_end(chars="\r").to_owned()
-    if body.contains_any(chars="\r\\\"") {
-      raise Unsupported("nft:\{line}", "quotes, bare CR and line continuations")
+    if body.contains_any(chars="\\\"") {
+      raise Unsupported("nft:\{line}", "quotes and line continuations")
     }
-    for part in body.replace_all(old="\t", new=" ").split(";") {
+    let parts = body.replace_all(old="\t", new=" ").split(";").collect()
+    let shared = parts.iter().filter(p => !p.is_blank()).count() > 1
+    let mut start = 1
+    for part in parts {
+      let column = start + part.length() - part.trim_start(chars=" ").length()
+      start += part.length() + 1
       let words = part
         .split(" ")
         .filter(s => !s.is_empty())
         .map(s => s.to_owned())
         .collect()
       if !words.is_empty() {
-        result.push({ line, words, })
+        result.push({ line, column, shared, words, })
       }
     }
   }
@@ -34,21 +64,30 @@ fn statements(text : String) -> Array[Statement] raise Problem {
 }
 
 ///|
-fn identifier(name : String, line : Int32) -> String raise Problem {
+fn identifier(name : String, pos : String) -> String raise Problem {
+  if is_reserved(name) {
+    raise Invalid(pos, "reserved word '\{name}' cannot be an unquoted name")
+  }
   for i, c in name {
     if !c.is_ascii_alphabetic() && !(i > 0 && (c.is_ascii_digit() || c == '_')) {
-      raise Unsupported(
-        "nft:\{line}",
-        "expected a simple table or chain identifier",
-      )
+      raise Unsupported(pos, "expected a simple table or chain identifier")
     }
+  }
+  // Accepted identifiers are ASCII. NFT_NAME_MAXLEN includes a NUL byte.
+  if name.length() > 255 {
+    raise Invalid(pos, "table and chain names may contain at most 255 bytes")
   }
   name
 }
 
 ///|
 fn priority_of(s : Statement) -> Int32 raise Problem {
-  let pos = "nft:\{s.line}"
+  let pos = s.position()
+  if s.words
+    is (["type", "filter", "hook", "input", "priority"]
+    | ["type", "filter", "hook", "input"]) {
+    raise Invalid(pos, "missing priority value")
+  }
   guard s.words is ["type", kind, "hook", hook, "priority", number] else {
     raise Unsupported(
       pos, "expected type filter hook input priority <integer or filter>",
@@ -60,11 +99,12 @@ fn priority_of(s : Statement) -> Int32 raise Problem {
   if number == "filter" {
     return 0
   }
+  let digits = number.strip_prefix("-").unwrap_or(number[:])
+  if !digits.is_empty() && !digits.iter().all(c => c.is_ascii_digit()) {
+    raise Unsupported(pos, "expected a decimal priority or filter")
+  }
   let n = @string.parse_int(number, radix=10) catch {
-    _ =>
-      raise Unsupported(
-        pos, "expected a signed 32-bit decimal priority or filter",
-      )
+    _ => raise Invalid(pos, "priority must be a signed 32-bit integer")
   }
   if n.to_string() != number {
     raise Unsupported(pos, "use a canonical decimal priority")
@@ -73,11 +113,23 @@ fn priority_of(s : Statement) -> Int32 raise Problem {
 }
 
 ///|
-fn verdict_of(word : String, line : Int32) -> Verdict raise Problem {
-  match word {
-    "accept" => Accept
-    "drop" => Drop
-    _ => raise Unsupported("nft:\{line}", "expected accept or drop")
+fn policy_of(s : Statement) -> Decision raise Problem {
+  let pos = s.position()
+  let verdict : Verdict = match s.words {
+    ["policy", "accept"] => Accept
+    ["policy", "drop"] => Drop
+    ["policy", variable] if variable.has_prefix("$") =>
+      raise Unsupported(pos, "policy variable")
+    ["policy", ..] =>
+      raise Invalid(pos, "expected policy accept or policy drop")
+    _ => raise Unsupported(pos, "explicit policy accept or drop required")
+  }
+  {
+    verdict,
+    origin: Policy,
+    line: s.line,
+    column: s.column,
+    show_column: false,
   }
 }
 
@@ -96,7 +148,7 @@ fn source_range(cidr : String, pos : String) -> @fw.IpRange raise Problem {
 }
 
 ///|
-fn port_set(value : String, pos : String) -> @fw.PortSet raise Problem {
+fn single_port(value : String, pos : String) -> @fw.PortRange raise Problem {
   if value.contains_any(chars="{,:@$}") ||
     value.iter().any(c => c.is_ascii_alphabetic()) ||
     (value.contains("-") && !value.has_prefix("-")) {
@@ -108,36 +160,67 @@ fn port_set(value : String, pos : String) -> @fw.PortSet raise Problem {
   guard n.to_string() == value && @fw.PortRange::single(n) is Some(port) else {
     raise Invalid(pos, "expected a decimal TCP port in 0..65535")
   }
-  @fw.PortSet::from_range(port)
+  port
 }
 
 ///|
-fn rule_of(s : Statement) -> NftRule raise Problem {
+fn rule_of(s : Statement, order : Int32) -> (Int32?, NftRule) raise Problem {
   let line = s.line
-  let pos = "nft:\{line}"
+  let pos = s.position()
+  // A complete match can stand alone in nft. Diagnose absent operands
+  // before deciding whether the statement has a supported final verdict.
+  match s.words {
+    ["policy", ..] => raise Invalid(pos, "duplicate policy declaration")
+    ["ip", "saddr"] | ["ip", "saddr", "accept" | "drop" | "tcp", ..] =>
+      raise Invalid(pos, "missing ip saddr value")
+    ["tcp", "dport"]
+    | ["tcp", "dport", "accept" | "drop", ..]
+    | ["ip", "saddr", _, "tcp", "dport"]
+    | ["ip", "saddr", _, "tcp", "dport", "accept" | "drop", ..] =>
+      raise Invalid(pos, "missing tcp dport value")
+    _ => ()
+  }
   guard s.words is [.. conditions, last] else {
     raise Invalid(pos, "empty rule")
   }
-  let verdict = verdict_of(last, line)
+  let verdict : Verdict = match last {
+    "accept" => Accept
+    "drop" => Drop
+    _ => raise Unsupported(pos, "rule must terminate with accept or drop")
+  }
   let any = @fw.IpRange::any_v4()
-  let ports = @fw.PortSet::any()
-  let (src, proto, dst_port) : (@fw.IpRange, @fw.Protocol, @fw.PortSet) = match
+  let ports = @fw.PortRange::any()
+  let (src, proto, dst_port) : (@fw.IpRange, @fw.Protocol, @fw.PortRange) = match
     conditions {
     [] => (any, Any, ports)
     ["ip", "saddr", net] => (source_range(net, pos), Any, ports)
-    ["tcp", "dport", port] => (any, Tcp, port_set(port, pos))
+    ["tcp", "dport", port] => (any, Tcp, single_port(port, pos))
     ["ip", "saddr", net, "tcp", "dport", port] =>
-      (source_range(net, pos), Tcp, port_set(port, pos))
+      (source_range(net, pos), Tcp, single_port(port, pos))
+    [.., "accept"] | [.., "drop"] =>
+      raise Invalid(pos, "multiple verdicts in a rule")
     _ =>
       raise Unsupported(
         pos, "expected [ip saddr CIDR] [tcp dport PORT] before the verdict",
       )
   }
-  guard @fw.MatchSpace::from_port_sets(src, any, proto, ports, dst_port)
-    is Some(space) else {
+  guard @fw.MatchSpace::new(src, any, proto, ports, dst_port) is Some(space) else {
     raise Invalid(pos, "incompatible network conditions")
   }
-  { space, decision: { verdict, origin: Rule, line, }, }
+  let decision : Decision = {
+    verdict,
+    origin: Rule,
+    line,
+    column: s.column,
+    show_column: s.shared,
+  }
+  // Only a singleton destination range can exclude every other port.
+  let key = if dst_port.start == dst_port.end {
+    Some(dst_port.start)
+  } else {
+    None
+  }
+  (key, { order, space, decision, })
 }
 
 ///|
@@ -153,31 +236,24 @@ pub fn parse_nft(text : String) -> Chain raise Problem {
   }
   let t = require(0)
   guard t.words is ["table", family, table, "{"] else {
-    raise Invalid("nft:\{t.line}", "expected table ip NAME {")
+    raise Invalid(t.position(), "expected table ip NAME {")
   }
   if family != "ip" {
-    raise Unsupported("nft:\{t.line}", "only the ip family is modeled")
+    raise Unsupported(t.position(), "only the ip family is modeled")
   }
-  let table = identifier(table, t.line)
+  let table = identifier(table, t.position())
   let c = require(1)
   guard c.words is ["chain", name, "{"] else {
-    raise Unsupported("nft:\{c.line}", "expected one base chain")
+    if c.words is ["chain", ..] {
+      raise Invalid(c.position(), "expected chain NAME {")
+    }
+    raise Unsupported(c.position(), "expected one base chain")
   }
-  let name = identifier(name, c.line)
+  let name = identifier(name, c.position())
   let priority = priority_of(require(2))
-  let p = require(3)
-  guard p.words is ["policy", action] else {
-    raise Unsupported(
-      "nft:\{p.line}",
-      "explicit policy accept or drop required",
-    )
-  }
-  let policy : Decision = {
-    verdict: verdict_of(action, p.line),
-    origin: Policy,
-    line: p.line,
-  }
-  let rules = []
+  let policy = policy_of(require(3))
+  let any_port = []
+  let by_port : Map[Int32, Array[NftRule]] = Map([])
   let mut i = 4
   while true {
     let s = require(i)
@@ -185,23 +261,30 @@ pub fn parse_nft(text : String) -> Chain raise Problem {
     if s.words is ["}"] {
       break
     }
-    rules.push(rule_of(s))
+    let (key, rule) = rule_of(s, i)
+    match key {
+      Some(port) => by_port.get_or_init(port, () => []).push(rule)
+      None => any_port.push(rule)
+    }
   }
   let end = require(i)
   if end.words is ["chain", ..] {
     raise Unsupported(
-      "nft:\{end.line}",
+      end.position(),
       "multiple chains: accept may be followed by drop",
     )
   }
   guard end.words is ["}"] else {
-    raise Invalid("nft:\{end.line}", "expected end of table")
+    raise Invalid(end.position(), "expected end of table")
   }
   if stmts.get(i + 1) is Some(extra) {
+    if extra.words is ["}", ..] {
+      raise Invalid(extra.position(), "unexpected closing brace")
+    }
     raise Unsupported(
-      "nft:\{extra.line}",
+      extra.position(),
       "additional tables or statements after the table",
     )
   }
-  { table, name, priority, policy, rules, }
+  { table, name, priority, policy, any_port, by_port, }
 }

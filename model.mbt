@@ -31,12 +31,14 @@ pub(all) enum Origin {
 }
 
 ///|
-/// Line is one-based and refers only to this decision's own input.
+/// Line and column are one-based and local to this decision's own input.
 #derive(Eq, Debug)
 pub struct Decision {
   verdict : Verdict
   origin : Origin
   line : Int32
+  column : Int32
+  priv show_column : Bool
 }
 
 ///|
@@ -49,7 +51,8 @@ pub fn Decision::to_string(self : Decision) -> String {
     Rule => "rule"
     Policy => "policy"
   }
-  "\{action} \{source} L\{self.line}"
+  let suffix = if self.show_column { ":\{self.column}" } else { "" }
+  "\{action} \{source} L\{self.line}\{suffix}"
 }
 
 ///|
@@ -61,6 +64,7 @@ pub struct Finding {
 
 ///|
 priv struct NftRule {
+  order : Int32
   space : @fw.MatchSpace
   decision : Decision
 }
@@ -72,5 +76,6 @@ pub struct Chain {
   name : String
   priority : Int32
   policy : Decision
-  priv rules : Array[NftRule]
+  priv any_port : Array[NftRule]
+  priv by_port : Map[Int32, Array[NftRule]]
 }

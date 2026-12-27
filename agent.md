@@ -14,10 +14,11 @@
 
 | 文件 | 责任 |
 | --- | --- |
-| `model.mbt`、`parser.mbt` | 诊断、基础链、规则和带行号解析 |
-| `queries.mbt`、`reference.mbt` | 有序查询、nft 匹配及可选 iptables 追踪 |
+| `model.mbt`、`parser.mbt`、`keywords.mbt` | 诊断、基础链、全局保留词、带行列的规则和端口索引 |
+| `queries.mbt`、`reference.mbt` | 按语句顺序合并候选规则，iptables 全表预检和可选 INPUT 追踪 |
 | `cmd/main/` | 参数、严格 UTF-8 输入、输出和退出码 |
-| `scenario_test.mbt`、`fixtures/` | 手写预期与反例。`moon.pkg` 用 `moon tool embed` 将三份原始文件生成仅供测试的字符串 |
+| `scenario_test.mbt`、`parser_test.mbt`、`reference_test.mbt`、`fixtures/` | 手写预期与反例。`moon.pkg` 用 `moon tool embed` 将三份原始文件生成仅供测试的字符串 |
+| `scripts/crosscheck.py` | 两个 release 产物构建后执行 `python scripts/crosscheck.py`。独立模型保持线性扫描，避免复制生产索引逻辑 |
 | `probe/` | 独立模块，验证注册表调用。根目录测试不会替它运行 |
 | `pkg.generated.mbti` | 用 `moon info` 更新并审阅差异。不要手改生成文件 |
 

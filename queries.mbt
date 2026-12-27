@@ -90,9 +90,40 @@ fn read_queries(text : String) -> Array[Query] raise Problem {
 }
 
 ///|
+fn Query::matches(self : Query, rule : NftRule) -> Bool {
+  rule.space.matches_v4(self.src, self.dst, Tcp, self.sport, self.dport)
+}
+
+///|
+/// Merge the two ordered candidate lists without copying them. A wildcard
+/// may precede an exact port even on the same line, so compare statement
+/// order. The full network predicate still decides every candidate.
 fn Chain::decide(self : Chain, q : Query) -> Decision {
-  for rule in self.rules {
-    if rule.space.matches_v4(q.src, q.dst, Tcp, q.sport, q.dport) {
+  let exact : ArrayView[NftRule] = match self.by_port.get(q.dport) {
+    Some(rules) => rules[:]
+    None => []
+  }
+  let general = self.any_port
+  let mut i = 0
+  let mut j = 0
+  while i < general.length() && j < exact.length() {
+    let rule = if general[i].order < exact[j].order {
+      let next = general[i]
+      i += 1
+      next
+    } else {
+      let next = exact[j]
+      j += 1
+      next
+    }
+    if q.matches(rule) {
+      return rule.decision
+    }
+  }
+  // A single list (including the all-wildcard case) needs no merging.
+  let tail = if i < general.length() { general[i:] } else { exact[j:] }
+  for rule in tail {
+    if q.matches(rule) {
       return rule.decision
     }
   }

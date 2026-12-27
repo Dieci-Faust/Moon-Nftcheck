@@ -1,0 +1,172 @@
+///|
+fn nft_issue(text : String) -> @moon_nftcheck.Problem raise {
+  @test.expect_error(() => @moon_nftcheck.parse_nft(text))
+}
+
+///|
+test "unquoted table and chain names cannot be global nft tokens" {
+  for
+    keyword in [
+      "drop", "accept", "jump", "set", "ip", "tcp", "table", "chain", "or", "priority",
+    ] {
+    let table = sample_nft.replace(old="ip filter", new="ip \{keyword}")
+    let chain = sample_nft.replace(old="chain input", new="chain \{keyword}")
+    assert_true(nft_issue(table) is Invalid("nft:1", _))
+    assert_true(nft_issue(chain) is Invalid("nft:2", _))
+  }
+}
+
+///|
+test "contextual names and case-sensitive spellings still work" {
+  for name in ["input", "filter", "dport", "saddr", "last", "Drop", "drop_v4"] {
+    let text = sample_nft.replace(old="chain input", new="chain \{name}")
+    assert_eq(@moon_nftcheck.parse_nft(text).name, name)
+  }
+}
+
+///|
+test "the longest unquoted ASCII table and chain names fit a 256 byte field including NUL" {
+  let longest = "a".repeat(255)
+  let text = sample_nft
+    .replace(old="ip filter", new="ip \{longest}")
+    .replace(old="chain input", new="chain \{longest}")
+  let chain = @moon_nftcheck.parse_nft(text)
+  assert_eq((chain.table, chain.name), (longest, longest))
+  for field in ["ip filter", "chain input"] {
+    let prefix = if field == "ip filter" { "ip" } else { "chain" }
+    let err = nft_issue(
+      sample_nft.replace(old=field, new="\{prefix} \{longest}a"),
+    )
+    assert_true(err is Invalid(_, why) && why.contains("255"))
+  }
+}
+
+///|
+test "duplicate or malformed policy is invalid, omitted policy is outside the subset" {
+  for bad in ["policy drop; policy accept;", "policy reject;", "policy;"] {
+    let err = nft_issue(sample_nft.replace(old="policy drop;", new=bad))
+    assert_true(
+      err is Invalid(at, why) &&
+      at.has_prefix("nft:3") &&
+      why.contains("policy"),
+    )
+  }
+  for other in ["", "policy $fallback;"] {
+    assert_true(
+      nft_issue(sample_nft.replace(old="policy drop;", new=other))
+      is Unsupported(_, _),
+    )
+  }
+}
+
+///|
+test "missing operands and malformed priority are not unsupported features" {
+  for
+    bad in [
+      "tcp dport accept", "ip saddr drop", "ip saddr tcp dport 22 accept", "ip saddr 192.0.2.0/24 tcp dport drop",
+      "tcp dport", "ip saddr", "ip saddr 192.0.2.0/24 tcp dport", "tcp dport accept drop",
+    ] {
+    assert_true(
+      nft_issue(sample_nft.replace(old="tcp dport 443 accept", new=bad))
+      is Invalid("nft:4", _),
+    )
+  }
+  for bad in ["priority 2147483648", "priority -2147483649", "priority", ""] {
+    assert_true(
+      nft_issue(sample_nft.replace(old="priority 0", new=bad)) is Invalid(_, _),
+    )
+  }
+  assert_true(
+    nft_issue(sample_nft.replace(old="443 accept", new="443"))
+    is Unsupported("nft:4", _),
+  )
+  assert_true(
+    nft_issue(sample_nft.replace(old="priority 0", new="priority filter + 5"))
+    is Unsupported(_, _),
+  )
+}
+
+///|
+test "extra braces and malformed CR are never ignored" {
+  assert_true(nft_issue(sample_nft + "}\n") is Invalid("nft:9", _))
+  let text = sample_nft.replace(old="443 accept\n", new="443 accept\r\r\n")
+  assert_true(nft_issue(text) is Invalid("nft:4", _))
+}
+
+///|
+test "same-line hits carry the start column, counting tabs as one" {
+  let text = sample_nft.replace(
+    old="tcp dport 443 accept",
+    new="tcp dport 443 accept;\ttcp dport 6379 accept",
+  )
+  let rows = @moon_nftcheck.parse_nft(text).evaluate(sample_queries)
+  assert_eq(rows[0].nft.to_string(), "ACCEPT rule L4:31")
+  assert_eq(rows[1].nft.to_string(), "ACCEPT rule L4:9")
+  assert_eq(rows[2].nft.to_string(), "DROP policy L3")
+  assert_eq((rows[0].nft.column, rows[1].nft.column), (31, 9))
+  assert_eq(rows[2].nft.column, 44)
+}
+
+///|
+test "a malformed later statement is located before evaluation" {
+  let text = sample_nft.replace(
+    old="tcp dport 443 accept",
+    new="tcp dport 443 accept; tcp dport 99999 drop",
+  )
+  assert_true(nft_issue(text) is Invalid("nft:4:31", _))
+}
+
+///|
+test "source-only, exact port and unconditional rules compete in text order" {
+  let text =
+    #|table ip filter {
+    #|  chain input {
+    #|    type filter hook input priority 0; policy accept;
+    #|    ip saddr 192.0.2.0/24 tcp dport 22 drop
+    #|    ip saddr 198.51.100.0/24 accept
+    #|    tcp dport 443 accept
+    #|    ip saddr 203.0.113.0/24 drop
+    #|    tcp dport 22 accept
+    #|    accept
+    #|  }
+    #|}
+  let rows = @moon_nftcheck.parse_nft(text).evaluate(sample_queries)
+  assert_eq(rows.map(r => r.nft.to_string()), [
+    "DROP rule L7", "ACCEPT rule L6", "DROP rule L7", "DROP rule L4",
+  ])
+}
+
+///|
+test "same-line wildcard priority and exact-port fallback are stable" {
+  let text =
+    #|table ip filter {
+    #|  chain input {
+    #|    type filter hook input priority 0; policy accept;
+    #|    ip saddr 192.0.2.0/24 drop; tcp dport 22 accept
+    #|    tcp dport 443 drop; accept
+    #|  }
+    #|}
+  let chain = @moon_nftcheck.parse_nft(text)
+  let rows = chain.evaluate(sample_queries)
+  assert_eq(rows.map(r => r.nft.to_string()), [
+    "ACCEPT rule L5:25", "DROP rule L5:5", "ACCEPT rule L4:33", "DROP rule L4:5",
+  ])
+  assert_eq(chain.evaluate(sample_queries), rows)
+}
+
+///|
+test "same port candidates must still check source, and unrelated ports fall through" {
+  let text =
+    #|table ip filter {
+    #|  chain input {
+    #|    type filter hook input priority 0; policy drop;
+    #|    ip saddr 192.0.2.0/24 tcp dport 22 accept
+    #|    ip saddr 203.0.113.9/32 tcp dport 22 drop
+    #|    tcp dport 22 accept
+    #|  }
+    #|}
+  let rows = @moon_nftcheck.parse_nft(text).evaluate(sample_queries)
+  assert_eq(rows.map(r => r.nft.to_string()), [
+    "DROP policy L3", "DROP policy L3", "DROP rule L5", "ACCEPT rule L4",
+  ])
+}

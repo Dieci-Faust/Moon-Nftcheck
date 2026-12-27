@@ -63,11 +63,12 @@ fn inspect_batch(
 
 ## 输入和结果边界
 
-- 文件使用 UTF-8。按样例排版，`table ip NAME {` 和 `chain NAME {` 各占一行，两个右花括号分别独立成行。简单名称以英文字母开头，后续可含数字和下划线。接受空行、制表符、`#` 行注释和 LF/CRLF。
-- 只接受 `type filter hook input priority N` 和接下来的显式 `policy accept` 或 `policy drop`。N 为规范的有符号十进制 Int32 或 `filter`（0）。语句用分号或换行分隔。
+- 文件使用 UTF-8。两份规则文本接受 LF 和 CRLF。按样例排版，`table ip NAME {` 和 `chain NAME {` 各占一行，两个右花括号分别独立成行。允许空行、制表符和 `#` 注释。
+- 表名和链名最长 255 个 ASCII 字节，以英文字母开头，后续可含数字和下划线。未加引号的名称区分大小写，不能使用 `drop` 等全局保留词。`input`、`filter` 和 `last` 可以作名称。
+- 只接受 `type filter hook input priority N` 和接下来的一次显式 `policy accept` 或 `policy drop`。N 为规范的有符号十进制 Int32 或 `filter`（0）。语句用分号或换行分隔。
 - 规则形式为 `[ip saddr IPv4/CIDR] [tcp dport PORT] accept|drop`，条件按此顺序结合，允许无条件裁决。端口为单个十进制数 0–65535。首个命中决定当前链结果，无命中才引用策略。
 - [查询](fixtures/packets.json)为非空 JSON 数组。每项恰好包含 `src`、`dst` 两个 IPv4 地址字符串、`proto` 值 `"tcp"`、`sport` 和 `dport` 两个 0–65535 的十进制整数。保留顺序和重复项。
-- [对照](fixtures/after.v4)只接受单个显式 `*filter` 表，须声明 `:INPUT` 策略并以 `COMMIT` 结束。只追踪 INPUT。未建模的匹配、接口信息不足和 REJECT 均不转换为 DROP。
+- [对照](fixtures/after.v4)只接受单个显式 `*filter` 表，须声明 `:INPUT` 策略并以 `COMMIT` 结束。先检查全表的无效跳转和链循环，再从 INPUT 追踪。即使错误跳转位于无条件放行之后，也会阻止输出。单纯的孤立链或规则遮蔽不阻止追踪。未建模的匹配、接口信息不足和 REJECT 均不转换为 DROP。
 - 其他表或链、ip6/inet、集合、服务名、跳转、连接状态等均在 nft 首轮模型之外。后续基础链仍可能拒绝已被当前链接受的包，因此必须先检查全文。当前检查器只识别约定文法，无法替代 nft 的语法检查。
 
 | 状态 | 示例 | CLI 行为 |
@@ -77,7 +78,9 @@ fn inspect_batch(
 | `unsupported` | 第二条链、命名集合 | 给出位置和原因，退出 2 |
 | `incomplete` | 缺少查询字段、对照缺少 COMMIT | 给出位置和原因，退出 2 |
 
-出错时诊断写入标准错误，不输出部分裁决。查询诊断如 `packets[0].src` 使用从 0 开始的数组下标。输出序号和文件行号从 1 开始。文件读取、UTF-8 和参数错误也退出 2。
+`Decision.line` 和 `Decision.column` 是对应文件内从 1 开始的行号和起始列。nft 规则与其他语句共用一行时，CLI 会显示列号。例如第 4 行有 8 个前导空格，内容为 `tcp dport 443 accept; tcp dport 6379 accept`，两条规则分别显示 `L4:9` 和 `L4:31`。制表符按一列计。单条规则及默认策略保留原有输出格式。
+
+出错时诊断写入标准错误，不输出部分裁决。查询诊断如 `packets[0].src` 使用从 0 开始的数组下标。输出序号从 1 开始。文件读取、UTF-8 和参数错误也退出 2。
 
 ## 验证与交接
 
@@ -89,6 +92,8 @@ moon check --target js --deny-warn
 moon test --target js --deny-warn
 moon info --target wasm,js
 ```
+
+独立抽查需要 Python 3.10+ 标准库。在构建两个 release 产物后运行 `python scripts/crosscheck.py`。脚本用固定种子生成合成策略，按原始顺序逐条匹配，并与两个 CLI 的动作、来源、行号和查询顺序比对。库和 CLI 运行时无需 Python。
 
 [probe](probe/) 是附件原有的独立模块。在该目录另跑 `moon tree --json`、`moon check --target wasm --deny-warn`、`moon test --target wasm` 和 `moon test --target js`。它验证公共网络类型的复用，双栈探针通过不表示本项目支持 IPv6。
 

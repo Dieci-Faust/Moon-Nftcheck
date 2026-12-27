@@ -1,6 +1,6 @@
 # moon-nftcheck 接手说明
 
-先读 [README](README.md)、[设计记录](docs/design.md)、[路线图](ROADMAP.md) 和[开发日志](docs/development-log.md)。当前模块名是 `Dieci-Faust/moon_nftcheck`，不要根据本地目录名更改模块名。当前版本只在本地开发。
+先读 [README](README.md)、[设计记录](docs/design.md)、[路线图](ROADMAP.md) 和[开发日志](docs/development-log.md)。[GitHub 仓库](https://github.com/Dieci-Faust/Moon-Nftcheck) 的模块名是 `Dieci-Faust/moon_nftcheck`，不要根据本地目录名更改模块名。项目采用 [MIT](LICENSE)，保留 Moon-Fwcheck 的上游许可声明。
 
 ## 边界
 

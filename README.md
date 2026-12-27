@@ -1,14 +1,18 @@
 # moon-nftcheck
 
+[![三平台 CI](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/workflows/ci.yml) · [MIT License](LICENSE)
+
 一个独立的 MoonBit 离线检查器。给定一条 IPv4 nftables input 基础链和有序的 TCP 查询，它会指出每项查询命中的规则或默认策略，并标出原文行号。可以另外提供一份 iptables 保存文件，查看同一组查询在 `filter/INPUT` 的停止位置。
 
 这个版本只处理[首轮样例](fixtures/input.nft)所需的子集。程序只读传入的本地文件，不读取主机规则，不修改防火墙，不发送测试包。
 
 ## 从源码运行
 
-安装 [MoonBit 稳定工具链](https://www.moonbitlang.com/download/) 和 Node.js 26（JS 入口需要 `process.getBuiltinModule`，支持 Node 22.3 以上）。以下命令在仓库根目录运行。首次解析依赖需要 Mooncakes 网络访问或已填充的本地缓存。
+安装 [MoonBit 稳定工具链](https://www.moonbitlang.com/download/) 和 Node.js 26（JS 入口需要 `process.getBuiltinModule`，支持 Node 22.3 以上）。首次解析依赖需要 Mooncakes 网络访问或已填充的本地缓存。
 
 ```sh
+git clone https://github.com/Dieci-Faust/Moon-Nftcheck.git
+cd Moon-Nftcheck
 moon update
 moon tree --json
 moon run cmd/main --target wasm -- fixtures/input.nft fixtures/packets.json fixtures/after.v4
@@ -90,4 +94,8 @@ moon info --target wasm,js
 
 [架构与前期调研](docs/design.md) · [路线图](ROADMAP.md) · [接手说明](agent.md) · [开发日志](docs/development-log.md) · [三平台 CI](.github/workflows/ci.yml)
 
-`after.v4` 与 `packets.json` 来自 [Moon-Fwcheck v0.3.0](https://github.com/Dieci-Faust/Moon-Fwcheck/tree/v0.3.0/examples/compare)，`input.nft` 和 probe 来自用户交接包。保留[上游 Apache-2.0 许可文本](docs/licenses/Moon-Fwcheck-LICENSE.txt)。本项目自身的发布许可尚未指定。
+## 许可证
+
+Moon-Nftcheck 的原创代码和文档采用 [MIT 许可证](LICENSE)。
+
+依赖包 `Dieci-Faust/moon_fwcheck` 以及取自 [Moon-Fwcheck v0.3.0](https://github.com/Dieci-Faust/Moon-Fwcheck/tree/v0.3.0/examples/compare) 的 `fixtures/after.v4` 和 `fixtures/packets.json` 保留上游的 [Apache-2.0 许可证](docs/licenses/Moon-Fwcheck-LICENSE.txt)。`fixtures/input.nft` 和 `probe/` 来自项目交接包。

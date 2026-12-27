@@ -31,3 +31,9 @@ Windows，moon `0.1.20261126`，moonc `v1.0.0-rc1+3c0520448`，Node.js `26.13.0`
 独立启动检查覆盖双文件、三文件、/30 变体、额外基础链、裸对照、缺接口、缺字段、非法 JSON、非法 UTF-8、文件不存在和参数数量错误。后八项均退出 2 且标准输出为空。`moon fmt --check` 通过，`moon info --target wasm,js` 未发现公开接口差异。
 
 **证据边界**　三平台工作流已配置，未在远端运行。只有 Windows 上的本地结果。Native 只通过 `moon check`，本机无 cc、gcc 或 clang，原生 `moon install` 未成功。没有运行系统规则工具、修改主仓、读取主机规则或发包。双后端使用同一份语义实现，不能据此认定真实内核行为或全量策略等价。
+
+## 2026-12-27 · GitHub 仓库与 MIT 许可
+
+根据项目所有者的后续要求，建立 [Dieci-Faust/Moon-Nftcheck](https://github.com/Dieci-Faust/Moon-Nftcheck)，默认分支为 `main`。项目采用 [MIT](../LICENSE)，保留 Moon-Fwcheck 的 [Apache-2.0 许可](licenses/Moon-Fwcheck-LICENSE.txt)。本次上传不包含 Mooncakes 发布或版本标签。
+
+[首次 GitHub Actions 运行](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/runs/52064373364) 使用 moon `0.1.20261218` 和 moonc `v1.0.0-rc3`。Windows、Linux 和 macOS 上，Wasm 与 JS 各通过 probe 1 项、主模块 13 项、release 构建和四包回放。作业最终失败，原因是 rc3 在两个 `.mbti` 文件中更改了生成注释。CI 的 Git 差异检查仅豁免 rc1 和 rc3 的两种自动生成注释，继续检查公开签名。每次提交的最终结果见[三平台工作流](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/workflows/ci.yml)。

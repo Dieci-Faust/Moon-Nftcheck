@@ -61,4 +61,5 @@ jobs:
               | tr -d '\r' | diff -u fixtures/expected.txt -
           done
           moon info --target wasm,js
-          git diff --exit-code -- '*.mbti'
+          # MoonBit rc1 and rc3 differ only in their generated-file banner.
+          git diff --exit-code -I"^// Generated (using \`moon info\`|file), DON'T EDIT IT$" -- '*.mbti'

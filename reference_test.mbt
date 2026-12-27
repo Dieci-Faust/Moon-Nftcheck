@@ -5,6 +5,62 @@ fn reference_issue(text : String) -> @moon_nftcheck.Problem raise {
 }
 
 ///|
+test "illegal built-in interface directions invalidate even wildcard and unreachable rules" {
+  for
+    rule in [
+      "-A INPUT -o + -j ACCEPT", "-A INPUT ! --out-interface eth0 -j DROP", "-I INPUT --out-interface + -j DROP",
+      "-A OUTPUT -i + -j DROP", "-A OUTPUT --in-interface eth0 -j ACCEPT",
+    ] {
+    let text = "*filter\n:INPUT DROP [0:0]\n:OUTPUT ACCEPT [0:0]\n-A INPUT -j ACCEPT\n\{rule}\nCOMMIT\n"
+    assert_true(
+      reference_issue(text) is Invalid("iptables:5", why) &&
+      why.contains("interface"),
+    )
+  }
+}
+
+///|
+test "direction checks respect comments, valid built-ins, and user chains" {
+  let text =
+    #|*filter
+    #|:INPUT DROP [0:0]
+    #|:OUTPUT ACCEPT [0:0]
+    #|:FORWARD DROP [0:0]
+    #|:LOCAL - [0:0]
+    #|# -A INPUT -o + -j DROP
+    #|-A INPUT -i + -m comment --comment "-o eth0 --out-interface +" -j LOCAL
+    #|-A LOCAL -o + -j ACCEPT
+    #|-A FORWARD -i eth0 -o eth1 -j ACCEPT
+    #|-A OUTPUT --out-interface eth0 -j ACCEPT
+    #|COMMIT
+  let chain = @moon_nftcheck.parse_nft(sample_nft)
+  let rows = chain.evaluate(sample_queries, iptables_v4=text)
+  assert_true(
+    rows.all(row => row.iptables.unwrap().to_string() == "ACCEPT rule L8"),
+  )
+  let specific = text.replace(old="-i +", new="-i eth0")
+  assert_true(
+    reference_issue(specific) is Incomplete("iptables:7 packets[0]", _),
+  )
+}
+
+///|
+test "malformed COMMIT or invalid contents are not mere truncation" {
+  let header = "*filter\n:INPUT DROP [0:0]\n"
+  assert_true(reference_issue(header) is Incomplete("iptables:1", _))
+  assert_true(
+    reference_issue(header + "COMMIT extra\n") is Invalid("iptables:3", _),
+  )
+  assert_true(
+    reference_issue(header + "-A INPUT -s bad -j ACCEPT\n")
+    is Invalid("iptables:3", _),
+  )
+  assert_true(
+    reference_issue("*filter\n:INPUT DENY [0:0]\n") is Invalid("iptables:2", _),
+  )
+}
+
+///|
 test "CRLF preserves saved locations, a bare CR is invalid even in a comment" {
   let text = sample_reference.replace_all(old="\n", new="\r\n")
   let chain = @moon_nftcheck.parse_nft(sample_nft)

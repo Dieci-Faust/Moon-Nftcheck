@@ -51,13 +51,49 @@ fn port(
 }
 
 ///|
+/// JSON reports one-based lines and zero-based UTF-16 offsets. Keep file
+/// locations one-based, separately from zero-based packet array indices.
+fn json_problem(text : String, err : @json.ParseError) -> Problem {
+  fn at(pos : Json, reason : String) -> Problem {
+    guard pos is { "line": Number(line, ..), "column": Number(col, ..), .. } else {
+      return Invalid("packets", err.to_string())
+    }
+    Invalid("packets:\{line.to_int()}:\{col.to_int() + 1}", reason)
+  }
+  // ParseError constructors are being made abstract. Use the public
+  // ToJson representation and fall back to the core message on shape changes.
+  match @json.to_json(err) {
+    ["InvalidChar", pos, String(c)] =>
+      at(pos, "invalid JSON character \{c.escape()}")
+    ["InvalidNumber", pos, _] => at(pos, "invalid JSON number")
+    ["InvalidIdentEscape", pos] => at(pos, "invalid JSON escape")
+    ["DuplicateKey", pos, String(key)] =>
+      at(pos, "duplicate JSON key \{key.escape()}")
+    "InvalidEof" => {
+      let mut line = 1
+      let mut column = 1
+      for unit in text.code_units() {
+        if unit == '\n' {
+          line += 1
+          column = 1
+        } else {
+          column += 1
+        }
+      }
+      Invalid("packets:\{line}:\{column}", "unexpected end of JSON")
+    }
+    _ => Invalid("packets", err.to_string())
+  }
+}
+
+///|
 fn read_queries(text : String) -> Array[Query] raise Problem {
   let json = @json.parse(
     text,
     reject_duplicate_keys=true,
     preserve_number_repr=true,
   ) catch {
-    err => raise Invalid("packets", err.to_string())
+    err => raise json_problem(text, err)
   }
   guard json is Array(items) else {
     raise Invalid("packets", "expected a JSON array")
@@ -74,15 +110,21 @@ fn read_queries(text : String) -> Array[Query] raise Problem {
     guard field(obj, "proto", pos) is String(proto) else {
       raise Invalid("\{pos}.proto", "expected a protocol string")
     }
+    if proto.is_blank() {
+      raise Invalid("\{pos}.proto", "expected a nonblank protocol string")
+    }
     if proto != "tcp" {
       raise Unsupported("\{pos}.proto", "only tcp queries are modeled")
     }
     let sport = port(obj, "sport", pos)
     let dport = port(obj, "dport", pos)
-    if obj.length() != 5 {
-      raise Unsupported(
-        pos, "unexpected field outside src, dst, proto, sport, dport",
-      )
+    if obj.length() > 5 {
+      for key in obj.keys() {
+        match key {
+          "src" | "dst" | "proto" | "sport" | "dport" => ()
+          _ => raise Unsupported(pos, "unexpected field \{key.escape()}")
+        }
+      }
     }
     queries.push({ src, dst, sport, dport, })
   }

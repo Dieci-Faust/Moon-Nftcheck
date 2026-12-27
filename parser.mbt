@@ -41,9 +41,6 @@ fn statements(text : String) -> Array[Statement] raise Problem {
       Some((head, _)) => head
       None => raw
     }
-    if body.contains_any(chars="\\\"") {
-      raise Unsupported("nft:\{line}", "quotes and line continuations")
-    }
     let parts = body.replace_all(old="\t", new=" ").split(";").collect()
     let shared = parts.iter().filter(p => !p.is_blank()).count() > 1
     let mut start = 1
@@ -56,7 +53,11 @@ fn statements(text : String) -> Array[Statement] raise Problem {
         .map(s => s.to_owned())
         .collect()
       if !words.is_empty() {
-        result.push({ line, column, shared, words, })
+        let s : Statement = { line, column, shared, words, }
+        if part.contains_any(chars="\\\"") {
+          raise Unsupported(s.position(), "quotes and line continuations")
+        }
+        result.push(s)
       }
     }
   }
@@ -135,7 +136,9 @@ fn policy_of(s : Statement) -> Decision raise Problem {
 
 ///|
 fn source_range(cidr : String, pos : String) -> @fw.IpRange raise Problem {
-  if !cidr.contains("/") {
+  if !cidr.contains("/") ||
+    cidr.has_prefix("$") ||
+    (cidr.has_prefix("{") && cidr.has_suffix("}")) {
     raise Unsupported(pos, "expected an IPv4 source CIDR")
   }
   guard @fw.IpRange::parse_cidr(cidr) is Some(net) else {
@@ -180,13 +183,10 @@ fn rule_of(s : Statement, order : Int32) -> (Int32?, NftRule) raise Problem {
       raise Invalid(pos, "missing tcp dport value")
     _ => ()
   }
-  guard s.words is [.. conditions, last] else {
-    raise Invalid(pos, "empty rule")
-  }
-  let verdict : Verdict = match last {
-    "accept" => Accept
-    "drop" => Drop
-    _ => raise Unsupported(pos, "rule must terminate with accept or drop")
+  let (conditions, action) : (ArrayView[String], Verdict?) = match s.words {
+    [.. terms, "accept"] => (terms, Some(Accept))
+    [.. terms, "drop"] => (terms, Some(Drop))
+    _ => (s.words[:], None)
   }
   let any = @fw.IpRange::any_v4()
   let ports = @fw.PortRange::any()
@@ -203,6 +203,9 @@ fn rule_of(s : Statement, order : Int32) -> (Int32?, NftRule) raise Problem {
       raise Unsupported(
         pos, "expected [ip saddr CIDR] [tcp dport PORT] before the verdict",
       )
+  }
+  guard action is Some(verdict) else {
+    raise Unsupported(pos, "rule must terminate with accept or drop")
   }
   guard @fw.MatchSpace::new(src, any, proto, ports, dst_port) is Some(space) else {
     raise Invalid(pos, "incompatible network conditions")
@@ -235,11 +238,18 @@ pub fn parse_nft(text : String) -> Chain raise Problem {
     s
   }
   let t = require(0)
+  // nft defaults an omitted family to IPv4. Our subset requires it explicitly.
+  if t.words is ["table", name, "{"] && !is_reserved(name) {
+    raise Unsupported(t.position(), "expected an explicit ip family")
+  }
   guard t.words is ["table", family, table, "{"] else {
     raise Invalid(t.position(), "expected table ip NAME {")
   }
-  if family != "ip" {
-    raise Unsupported(t.position(), "only the ip family is modeled")
+  match family {
+    "ip" => ()
+    "ip6" | "inet" | "arp" | "bridge" | "netdev" =>
+      raise Unsupported(t.position(), "only the ip family is modeled")
+    _ => raise Invalid(t.position(), "unknown table family")
   }
   let table = identifier(table, t.position())
   let c = require(1)

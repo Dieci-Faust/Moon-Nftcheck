@@ -15,7 +15,9 @@ fn parse_reference(text : String) -> @fw.PolicyFile raise Problem {
         "expected an explicit *filter header",
       )
     }
-    if !table.committed {
+    // A malformed COMMIT also leaves the table uncommitted in 0.3.0.
+    // Preserve an actual syntax diagnostic and its line in that case.
+    if !table.committed && !table.has_parse_errors {
       raise Incomplete("iptables:\{line}", "filter table is missing COMMIT")
     }
     // A missing declaration can leave a synthetic ACCEPT on the
@@ -51,6 +53,7 @@ fn parse_reference(text : String) -> @fw.PolicyFile raise Problem {
   if table.find_chain("INPUT") is None {
     raise Incomplete("iptables:\{table.span.line}", "missing INPUT chain")
   }
+  check_interface_directions(table)
   // Trace sees only one path. Check every edge once per saved table, including
   // edges behind terminal rules. An unused chain alone (FW006) is harmless.
   for d in @fw.analyze_table_topology(table) {
@@ -62,6 +65,32 @@ fn parse_reference(text : String) -> @fw.PolicyFile raise Problem {
     }
   }
   parsed.policy
+}
+
+///|
+/// iptables 1.8.13 xshared.c rejects -o on INPUT and -i on OUTPUT
+/// before matching packets, including the wildcard "+". Do not apply
+/// those restrictions to user chains or to FORWARD.
+fn check_interface_directions(table : @fw.Table) -> Unit raise Problem {
+  for chain in table.chains {
+    if chain.name != "INPUT" && chain.name != "OUTPUT" {
+      continue
+    }
+    for rule in chain.rules {
+      if chain.name == "INPUT" && rule.out_iface is Some(_) {
+        raise Invalid(
+          "iptables:\{rule.line}",
+          "INPUT cannot use --out-interface",
+        )
+      }
+      if chain.name == "OUTPUT" && rule.in_iface is Some(_) {
+        raise Invalid(
+          "iptables:\{rule.line}",
+          "OUTPUT cannot use --in-interface",
+        )
+      }
+    }
+  }
 }
 
 ///|

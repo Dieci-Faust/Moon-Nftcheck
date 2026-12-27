@@ -9,6 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 BUILD = Path(__file__).resolve().parents[1] / "_build"
+FIXTURES = BUILD.parent / "fixtures"
 CLIS = {
     "moonrun": BUILD / "wasm/release/build/cmd/main/main.wasm",
     "node": BUILD / "js/release/build/cmd/main/main.js",
@@ -89,6 +90,45 @@ def check(folder: Path, case: int, policy: str, rules: list[Rule], points):
                 raise SystemExit(f"{context}{packet}\nexpected={want}\nactual={got}")
 
 
+def check_files(folder: Path):
+    """Check the actual CLI file boundary, including all-or-nothing output."""
+    paths = [folder / name for name in ("input.nft", "packets.json", "after.v4")]
+    for path in paths:
+        text = (FIXTURES / path.name).read_text(encoding="utf-8")
+        path.write_bytes(text.replace("\n", "\r\n").encode("utf-8-sig"))
+    expected = (FIXTURES / "expected.txt").read_text(encoding="utf-8")
+    rules, packets, _ = paths
+    invalid = folder / "invalid.nft"
+    invalid.write_bytes(rules.read_bytes() + b"# \xff")
+    incomplete = folder / "missing.json"
+    first = json.loads(packets.read_text(encoding="utf-8-sig"))[0]
+    incomplete.write_text(json.dumps([first, {}]), encoding="utf-8")
+    controls = folder / "controls.json"
+    first["extra\u2028key\u009b\u202e"] = True
+    controls.write_text(json.dumps([first]), encoding="utf-8")
+    for host, artifact in CLIS.items():
+        for args, rc, output, diagnostic in [
+            (paths, 0, expected, ""),
+            ([invalid, packets], 2, "", "invalid UTF-8"),
+            ([rules, incomplete], 2, "", "incomplete packets[1].src"),
+            ([rules, controls], 2, "", "unsupported packets[0]"),
+        ]:
+            result = subprocess.run(
+                [host, artifact, *args], capture_output=True,
+                text=True, encoding="utf-8", timeout=20,
+            )
+            if rc == 0:
+                error_ok = not result.stderr
+            else:
+                error_ok = (
+                    diagnostic in result.stderr
+                    and len(result.stderr.splitlines()) == 1
+                    and not any(c in result.stderr for c in "\u009b\u202e")
+                )
+            if result.returncode != rc or result.stdout != output or not error_ok:
+                raise SystemExit(f"{host}: file check failed for {args}: {result}")
+
+
 if __name__ == "__main__":
     for artifact in CLIS.values():
         if not artifact.is_file():
@@ -100,4 +140,5 @@ if __name__ == "__main__":
             points = probes(rules, rng)
             check(Path(tmp), case, policy, rules, points)
             count += len(points)
-    print(f"PASS wasm and js: {case} policies, {count} queries per backend, seed={SEED}")
+        check_files(Path(tmp))
+    print(f"PASS wasm and js: {case} policies, {count} queries and 4 file checks per backend, seed={SEED}")

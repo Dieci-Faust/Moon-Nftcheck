@@ -117,6 +117,52 @@ test "a malformed later statement is located before evaluation" {
 }
 
 ///|
+test "invalid operands stay invalid even in a match without a verdict" {
+  for
+    bad in [
+      "tcp dport 65536", "ip saddr 192.0.2.0/33", "ip saddr 192.0.2.0/24 tcp dport 65536",
+    ] {
+    let text = sample_nft.replace(old="tcp dport 443 accept", new=bad)
+    assert_true(nft_issue(text) is Invalid("nft:4", _))
+  }
+  let text = sample_nft.replace(old="443 accept", new="443")
+  assert_true(nft_issue(text) is Unsupported("nft:4", _))
+}
+
+///|
+test "source sets and variables are unsupported regardless of spacing" {
+  for net in ["{192.0.2.0/24}", "{ 192.0.2.0/24 }", "$net/24"] {
+    let text = sample_nft.replace(old="192.0.2.0/24", new=net)
+    assert_true(nft_issue(text) is Unsupported("nft:6", _))
+  }
+}
+
+///|
+test "omitted table family and malformed table headers are distinct" {
+  let implicit = sample_nft.replace(old="table ip filter", new="table filter")
+  assert_true(nft_issue(implicit) is Unsupported("nft:1", _))
+  for header in ["table ip", "table typo filter"] {
+    let text = sample_nft.replace(old="table ip filter", new=header)
+    assert_true(nft_issue(text) is Invalid("nft:1", _))
+  }
+}
+
+///|
+test "a quoted second statement points to its start, a quote in a comment is harmless" {
+  let text = sample_nft.replace(
+    old="tcp dport 443 accept",
+    new="tcp dport 443 accept; tcp dport \"https\" drop",
+  )
+  assert_true(nft_issue(text) is Unsupported("nft:4:31", _))
+  let comment = sample_nft.replace(
+    old="443 accept",
+    new="443 accept # \"https\"",
+  )
+  let rows = @moon_nftcheck.parse_nft(comment).evaluate(sample_queries)
+  assert_eq(rows[1].nft.to_string(), "ACCEPT rule L4")
+}
+
+///|
 test "source-only, exact port and unconditional rules compete in text order" {
   let text =
     #|table ip filter {

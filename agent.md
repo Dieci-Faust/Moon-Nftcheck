@@ -6,7 +6,7 @@
 
 - 核心算法、语义、诊断和关键测试使用 MoonBit。JS 入口只负责 Node 文件读取。CLI 不直接实现策略语义。
 - 仅从 Mooncakes 引用 `Dieci-Faust/moon_fwcheck@0.3.0` 的根包。不得导入其 internal、依赖主仓路径、修改主仓，或引入其他配套仓作为运行前提。升级时先评审公开签名、诊断行为和回归样例。
-- 只用附件或合成输入。不得读取主机规则、集群凭据，修改防火墙或发包。外部工具验证和隔离内核试验另行授权。不要自动推送、建远端、打标签或发布。
+- 只用附件或合成输入。不得读取主机规则、集群凭据，修改防火墙或发包。M2.4 的外部核对仅限[固定样本的隔离检查](docs/linux-check.md)。不得降级到宿主环境或用 sudo 绕过隔离失败。其他外部验证和逐包试验另行授权。不要自动推送、建远端、打标签或发布。
 - 先验证整个候选文本，再求值。未知条件不能跳过，信息不足不能归入 DROP。不得根据一次 accept 推断多链的最终裁决。两侧行号分别引用。
 - 先写预期、边界和反例。重要阶段在提交前安排未参与实现的子智能体独立审核，记录复现、处理结论和复测结果。
 
@@ -17,11 +17,12 @@
 | `model.mbt`、`parser.mbt`、`keywords.mbt` | 诊断、基础链、全局保留词、带行列的规则和端口索引 |
 | `queries.mbt`、`reference.mbt` | 按语句顺序合并候选规则，iptables 全表预检和可选 INPUT 追踪 |
 | `cmd/main/` | 参数、严格 UTF-8 输入、输出和退出码 |
-| `scenario_test.mbt`、`parser_test.mbt`、`queries_test.mbt`、`reference_test.mbt`、`fixtures/` | 手写预期与反例。`moon.pkg` 用 `moon tool embed` 将三份原始文件生成仅供测试的字符串 |
+| `scenario_test.mbt`、`parser_test.mbt`、`queries_test.mbt`、`reference_test.mbt`、`fixtures/` | 手写预期与反例。`moon.pkg` 用 `moon tool embed` 将三份原始文件和共享样本清单生成仅供测试的字符串 |
 | `compatibility_test.mbt` 与 [兼容性清单](docs/compatibility.md) | 解析语义边界、固定版本资料和本项目的排版约定。诊断变化时一并核对 |
 | `public_*_test.mbt` 与 [公开案例](docs/public-cases.md) | 保留上游版本、原始特征、合成改写和独立预期，避免把局部测试外推到完整规则集 |
 | `scripts/crosscheck.py` | 两个 release 产物构建后执行 `python scripts/crosscheck.py`。独立模型保持线性扫描，避免复制生产索引逻辑 |
 | `properties_test.mbt`、`scripts/mutations.py` | [变形与变异](docs/differential.md)。运行 `python scripts/mutations.py`。重构后检查变异片段与预先指定的断言，编译失败不能当作检出 |
+| `official_test.mbt`、`fixtures/official.json` | MoonBit 独立判断模型结果。用 `python -B scripts/test_check_linux.py` 离线复核存档和失败路径。改样本时先人工复核输入、工具预期及模型预期，再更新摘要和实测记录 |
 | `probe/` | 独立模块，验证注册表调用。根目录测试不会替它运行 |
 | `pkg.generated.mbti` | 用 `moon info` 更新并审阅差异。不要手改生成文件 |
 

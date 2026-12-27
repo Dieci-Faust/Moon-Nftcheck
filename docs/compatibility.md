@@ -23,6 +23,7 @@
 ## 容易产生歧义的输入
 
 - 在 nftables 1.1.3 中，`src/scanner.l` 第 854–876 行对前导零整数按八进制处理，另有十六进制记号。`022` 不能当成十进制端口 22，`/024` 也不能当作 /24。离线模型只对规范十进制数求值。CLI 去除单个 UTF-8 BOM、规则文本归一化 CRLF 都属于本地兼容处理。该版本词法器另有 CRLF 记号，不能根据本地通过推断工具接受原始字节。
+- `src/scanner.l` 第 414–417、457 行与 `src/parser_bison.y` 第 2856–2858 行显示，`last` 作表名时可能使后续的 `never` 和 `used` 成为上下文记号。[M2.4 的 nft 1.0.9 实测](linux-check.md)确认两种组合都会被拒绝。仅这两种组合报输入错误，不将它们加入全局保留词。
 - `src/evaluate.c` 第 5497–5571 行按族区分 hook。显式 `ip` 表下的 `ingress` 和 `egress` 为输入错误，`forward` 等已知 IPv4 hook 为未支持。未知简单类型或 hook 名称视为输入错误。
 - `doc/nft.txt` 的优先级表对 `srcnat` 只列 postrouting，但同版本 `src/rule.c` 第 921–983 行的表还列出 input。依据实现，ip/input 的 `srcnat` 与 `raw`、`mangle`、`security` 均为未支持，`dstnat` 和 `out` 在该入口为输入错误。命名优先级解析另见 `src/evaluate.c` 第 5221–5268 行。离线模型只求值 `filter` 这一别名。
 

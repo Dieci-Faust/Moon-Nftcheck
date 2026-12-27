@@ -5,6 +5,7 @@ import {
 }
 
 import {
+  "moonbitlang/core/json",
   "moonbitlang/core/test",
 } for "test"
 
@@ -23,6 +24,11 @@ rule(
   command: "moon tool embed --text -i $input -o $output --name sample_reference",
 )
 
+rule(
+  name: "official",
+  command: "moon tool embed --text -i $input -o $output --name sample_official",
+)
+
 dev_build(
   rule: "nft",
   input: "fixtures/input.nft",
@@ -39,4 +45,10 @@ dev_build(
   rule: "reference",
   input: "fixtures/after.v4",
   output: "fixture_reference_test.mbt",
+)
+
+dev_build(
+  rule: "official",
+  input: "fixtures/official.json",
+  output: "fixture_official_test.mbt",
 )

@@ -1,0 +1,235 @@
+{
+  "date": "2026-12-27",
+  "distribution": "Ubuntu 24.04.5 LTS",
+  "environment": "Linux 6.18.54.1-microsoft-standard-WSL2, Python 3.12.3, isolated user + net",
+  "versions": [
+    "nft: nftables v1.0.9 (Old Doc Yak #3)",
+    "iptables: iptables-restore v1.8.10 (nf_tables)"
+  ],
+  "results": [
+    {
+      "id": "nft-base",
+      "sha256": "5ad40dccb0cfe6549cfe125948362ec5262f9470d76067c9cec59c018f96ca8c",
+      "exit": 0,
+      "actual": "accept",
+      "expected": "accept",
+      "detail": ""
+    },
+    {
+      "id": "nft-bad-hook",
+      "sha256": "a3467534fbe8c973d47b5b804fbec5817b58a7d21f5be5d6683fe778b932729c",
+      "exit": 1,
+      "actual": "reject",
+      "expected": "reject",
+      "detail": "/dev/stdin:3:26-29: Error: unknown chain hook\n        type filter hook inpt priority 0; policy drop;\n                         ^^^^"
+    },
+    {
+      "id": "nft-bad-prefix",
+      "sha256": "8464b8b24c93bc30b1debba2e31ef65946e70c39fdad4d03c618b65e93ae04ac",
+      "exit": 1,
+      "actual": "reject",
+      "expected": "reject",
+      "detail": "/dev/stdin:6:18-29: Error: Prefix length 33 is invalid for type of 32 bits width\n        ip saddr 192.0.2.0/33 tcp dport 22 accept\n                 ^^^^^^^^^^^^"
+    },
+    {
+      "id": "nft-bad-port",
+      "sha256": "89fbe5e45d46b942a52da0e1ba866b4fb098a70aecd688497fe56c8875b805b0",
+      "exit": 1,
+      "actual": "reject",
+      "expected": "reject",
+      "detail": "/dev/stdin:4:19-23: Error: Service out of range\n        tcp dport 65536 accept\n                  ^^^^^"
+    },
+    {
+      "id": "nft-masked",
+      "sha256": "63504dd7793e5c6416e72f1b3e274b7bb1531d603836c71cd4b5c25fd44ecb34",
+      "exit": 0,
+      "actual": "accept",
+      "expected": "accept",
+      "detail": ""
+    },
+    {
+      "id": "nft-endpoints",
+      "sha256": "188d2c84b143933bf2666be784f5e3494ff05951bfbc02f751abd8183f05f980",
+      "exit": 0,
+      "actual": "accept",
+      "expected": "accept",
+      "detail": ""
+    },
+    {
+      "id": "nft-implicit-policy",
+      "sha256": "835a3a6eb12087fbddad6cb2091f63d15008125824a6a99e4785fe2cd8aeb865",
+      "exit": 0,
+      "actual": "accept",
+      "expected": "accept",
+      "detail": ""
+    },
+    {
+      "id": "nft-ct",
+      "sha256": "b99a2cd7ceb96012197a1bda02977cf4d7b9ce4a07ab7d8fdafb2fa68327ef44",
+      "exit": 0,
+      "actual": "accept",
+      "expected": "accept",
+      "detail": ""
+    },
+    {
+      "id": "nft-set",
+      "sha256": "0e3213724244efb31afd29582702bdf8bad2e7ebf0ef2af75102f827404c6913",
+      "exit": 0,
+      "actual": "accept",
+      "expected": "accept",
+      "detail": ""
+    },
+    {
+      "id": "nft-offset",
+      "sha256": "140c67aa5e228f7e0674600e61ca55755937f0d549ffae6399f7f00601ebc8ff",
+      "exit": 0,
+      "actual": "accept",
+      "expected": "accept",
+      "detail": ""
+    },
+    {
+      "id": "nft-srcnat",
+      "sha256": "80a8fe7bbda6c04f802e71edd93331c33de03abf3cf800d6e28a691176dc949c",
+      "exit": 0,
+      "actual": "accept",
+      "expected": "accept",
+      "detail": ""
+    },
+    {
+      "id": "nft-dstnat",
+      "sha256": "721c01be93a60f4a847985f7a3cb44e9071d6878eea3d4597c57e0207f9d5da6",
+      "exit": 1,
+      "actual": "reject",
+      "expected": "reject",
+      "detail": "/dev/stdin:3:32-46: Error: invalid priority expression value in this context.\n        type filter hook input priority dstnat; policy drop;\n                               ^^^^^^^^^^^^^^^"
+    },
+    {
+      "id": "nft-octal-port",
+      "sha256": "bb93573cdf78ba8f580968746e47610d8682afbfdb83cdb7bd62acf2d3fc707e",
+      "exit": 0,
+      "actual": "accept",
+      "expected": "accept",
+      "detail": ""
+    },
+    {
+      "id": "nft-octal-prefix",
+      "sha256": "92a3bafb4a17505fb1ed5f2fd0d845f2106586b91dd8c4263b5962d8ef33ca5f",
+      "exit": 0,
+      "actual": "accept",
+      "expected": "accept",
+      "detail": ""
+    },
+    {
+      "id": "nft-last",
+      "sha256": "a7838a670b8b17fb7cfc737ad042e945badc8359375b661fd999aab9d15d6f02",
+      "exit": 0,
+      "actual": "accept",
+      "expected": "accept",
+      "detail": ""
+    },
+    {
+      "id": "nft-never",
+      "sha256": "8f98d93d3e61600af870947fda95ebcf9de1f9a97df82f849670d291b836bc7c",
+      "exit": 0,
+      "actual": "accept",
+      "expected": "accept",
+      "detail": ""
+    },
+    {
+      "id": "nft-used",
+      "sha256": "ffc820e312b5d771cb107769293a80d5fd7c3d0cdc70a773bd7f5f88a8a0a90b",
+      "exit": 0,
+      "actual": "accept",
+      "expected": "accept",
+      "detail": ""
+    },
+    {
+      "id": "nft-last-never",
+      "sha256": "5342b54c5e0e7691497defadf6811617c6eec0463a3e1d32127b307f13b85a48",
+      "exit": 1,
+      "actual": "reject",
+      "expected": "reject",
+      "detail": "/dev/stdin:2:11-15: Error: syntax error, unexpected never, expecting string or last\n    chain never {\n          ^^^^^\n/dev/stdin:3:9-12: Error: syntax error, unexpected type\n        type filter hook input priority 0; policy drop;\n        ^^^^\n/dev/stdin:3:44-49: Error: syntax error, unexpected policy\n        type filter hook input priority 0; policy drop;\n                                           ^^^^^^\n/dev/stdin:4:9-11: Error: syntax error, unexpected tcp\n        tcp dport 443 accept\n        ^^^\n/dev/stdin:5:9-11: Error: syntax error, unexpected tcp\n        tcp dport 6379 drop\n        ^^^\n/dev/stdin:6:9-10: Error: syntax error, unexpected ip\n        ip saddr 192.0.2.0/24 tcp dport 22 accept\n        ^^\n/dev/stdin:8:1-1: Error: syntax error, unexpected '}'\n}\n^"
+    },
+    {
+      "id": "nft-last-used",
+      "sha256": "24568e14d13e0b13f6f730f3070ba6ad2848435e084e864e840492dba8fb4305",
+      "exit": 1,
+      "actual": "reject",
+      "expected": "reject",
+      "detail": "/dev/stdin:2:11-14: Error: syntax error, unexpected used, expecting string or last\n    chain used {\n          ^^^^\n/dev/stdin:3:9-12: Error: syntax error, unexpected type\n        type filter hook input priority 0; policy drop;\n        ^^^^\n/dev/stdin:3:44-49: Error: syntax error, unexpected policy\n        type filter hook input priority 0; policy drop;\n                                           ^^^^^^\n/dev/stdin:4:9-11: Error: syntax error, unexpected tcp\n        tcp dport 443 accept\n        ^^^\n/dev/stdin:5:9-11: Error: syntax error, unexpected tcp\n        tcp dport 6379 drop\n        ^^^\n/dev/stdin:6:9-10: Error: syntax error, unexpected ip\n        ip saddr 192.0.2.0/24 tcp dport 22 accept\n        ^^\n/dev/stdin:8:1-1: Error: syntax error, unexpected '}'\n}\n^"
+    },
+    {
+      "id": "nft-last-Never",
+      "sha256": "f5c7e17040167b10497a33dde631c4338b65798ce1ba9b3004cf8165203591a1",
+      "exit": 0,
+      "actual": "accept",
+      "expected": "accept",
+      "detail": ""
+    },
+    {
+      "id": "nft-chain-last",
+      "sha256": "3357ef600dd1de3d251171041cdd2f64e5cf4b6868bf582e985c41c02eab75d3",
+      "exit": 0,
+      "actual": "accept",
+      "expected": "accept",
+      "detail": ""
+    },
+    {
+      "id": "ipt-base",
+      "sha256": "a921d8867aa66ca01b526feb550a8b7dfbbfb642e77e1ee7f2276dcb7f4bf27d",
+      "exit": 0,
+      "actual": "accept",
+      "expected": "accept",
+      "detail": ""
+    },
+    {
+      "id": "ipt-unknown",
+      "sha256": "5632ebe631019c6f17423c851059cc55f5df1a37b46441f4d9cf3d1c58e30f9f",
+      "exit": 0,
+      "actual": "accept",
+      "expected": "accept",
+      "detail": ""
+    },
+    {
+      "id": "ipt-out",
+      "sha256": "0c1b40a20908818fa9f86d82c7df4347e32e077dcc868946776c35b46e0284a4",
+      "exit": 2,
+      "actual": "reject",
+      "expected": "reject",
+      "detail": "iptables-restore v1.8.10 (nf_tables): Can't use -o with INPUT\n\nError occurred at line: 6\nTry `iptables-restore -h' or 'iptables-restore --help' for more information."
+    },
+    {
+      "id": "ipt-missing-commit",
+      "sha256": "b5fb11833a54c2df4a1423156dc9bb1cd624abbdb37aecdeac7093de9ac5afd2",
+      "exit": 1,
+      "actual": "reject",
+      "expected": "reject",
+      "detail": "iptables-restore: COMMIT expected at line 9"
+    },
+    {
+      "id": "ipt-iface",
+      "sha256": "7a1297c368b7193fdb3b2605c44e92ecfce22f1bf0383ad79ec0a00d0c22ba21",
+      "exit": 0,
+      "actual": "accept",
+      "expected": "accept",
+      "detail": ""
+    },
+    {
+      "id": "ipt-reject",
+      "sha256": "724ddb7ad314849b59bf893ec185f52e8921824e4f631b9708ebe98b270989f1",
+      "exit": 0,
+      "actual": "accept",
+      "expected": "accept",
+      "detail": ""
+    },
+    {
+      "id": "ipt-wildcard",
+      "sha256": "a46f12e834fab9eaf7ac1b9ac2d4a0560619b3bb80c53f4ca243996d3932dd77",
+      "exit": 0,
+      "actual": "accept",
+      "expected": "accept",
+      "detail": ""
+    }
+  ]
+}

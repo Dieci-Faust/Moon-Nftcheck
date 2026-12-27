@@ -70,3 +70,5 @@ jobs:
         run: python scripts/crosscheck.py
       - name: Verify targeted MoonBit test failures on isolated source copies
         run: python scripts/mutations.py
+      - name: Verify archived Linux evidence and guard behavior offline
+        run: python -B scripts/test_check_linux.py

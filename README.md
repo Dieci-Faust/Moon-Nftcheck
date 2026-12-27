@@ -35,7 +35,7 @@ moon run cmd/main --target js -- fixtures/input.nft fixtures/packets.json
 
 第 1 项是 Redis 规则明确拒绝，第 2 项是 HTTPS 规则放行，第 3 项是外部 SSH 落到默认拒绝。第 4 项的源地址 `192.0.2.10` 属于管理网，两侧分别命中第 6、8 行。只将 nft 侧的 `192.0.2.0/24` 改为 `192.0.2.0/30`，第 4 项就会变成 `nft=DROP policy L3 iptables=ACCEPT rule L8`。
 
-每一列的行号只指向本列文件。四包结果一致仅说明这四项查询在指定入口上的表现。没有执行 `nft --check`、`iptables-restore --test` 或内核逐包实测。
+每一列的行号只指向本列文件。四包结果一致仅说明这四项查询在指定入口上的表现。[Linux 隔离检查](docs/linux-check.md)另行验证了两份规则能通过指定版本的工具检查。未执行内核逐包实测。
 
 ## 构建与独立使用
 
@@ -64,7 +64,7 @@ fn inspect_batch(
 ## 输入和结果边界
 
 - 文件使用 UTF-8。CLI 读取文件时允许文件开头有一个 UTF-8 BOM，仍严格检查其余字节。库接口接收已解码且不含 BOM 的字符串。两份规则文本接受 LF 和 CRLF。这些兼容处理仅限本项目。与外部工具核对时使用无 BOM、LF 结尾的样本。按样例排版，`table ip NAME {` 和 `chain NAME {` 各占一行，两个右花括号分别独立成行。允许空行、制表符和 `#` 注释。
-- 表名和链名最长 255 个 ASCII 字节，以英文字母开头，后续可含数字和下划线。未加引号的名称区分大小写，不能使用 `drop` 等全局保留词。`input`、`filter` 和 `last` 可以作名称。
+- 表名和链名最长 255 个 ASCII 字节，以英文字母开头，后续可含数字和下划线。未加引号的名称区分大小写，不能使用 `drop` 等全局保留词。`input`、`filter` 和 `last` 可以作名称。表名为 `last` 时，链名不能是小写 `never` 或 `used`。
 - 只接受 `type filter hook input priority N` 和接下来的一次显式 `policy accept` 或 `policy drop`。N 为规范的有符号十进制 Int32 或 `filter`（0）。语句用分号或换行分隔。
 - 规则形式为 `[ip saddr IPv4/CIDR] [tcp dport PORT] accept|drop`，条件按此顺序结合，允许无条件裁决。端口为单个十进制数 0–65535。前缀长度和端口都用无多余前导零的十进制写法。首个命中决定当前链结果，无命中才引用策略。
 - [查询](fixtures/packets.json)为非空 JSON 数组。每项恰好包含 `src`、`dst` 两个 IPv4 地址字符串、`proto` 值 `"tcp"`、`sport` 和 `dport` 两个 0–65535 的十进制整数。保留顺序和重复项。
@@ -103,6 +103,8 @@ python scripts/mutations.py
 ```
 
 前者用固定种子的线性模型比对 211 份不同策略，每端 13,058 项查询和 4 项文件检查。后者只在临时源码副本中逐一引入 20 处错误，检查对应的 MoonBit 断言能否发现它们。
+
+用 `python -B scripts/test_check_linux.py` 离线核对 [28 个共享样本](fixtures/official.json)与已记录的工具诊断。普通测试和 CI 不调用系统规则工具。另行复测 Linux 工具的环境要求与限制见[隔离检查说明](docs/linux-check.md)。
 
 [probe](probe/) 是附件原有的独立模块。在该目录另跑 `moon tree --json`、`moon check --target wasm --deny-warn`、`moon test --target wasm` 和 `moon test --target js`。它验证公共网络类型的复用，双栈探针通过不表示本项目支持 IPv6。
 

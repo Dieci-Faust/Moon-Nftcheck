@@ -305,6 +305,11 @@ pub fn parse_nft(text : String) -> Chain raise Problem {
     raise Unsupported(c.position(), "expected one base chain")
   }
   let name = identifier(name, c.position())
+  // The scanner enters SCANSTATE_LAST even for a table name. In that
+  // context "never" and "used" are tokens, not unquoted chain names.
+  if table == "last" && name is ("never" | "used") {
+    raise Invalid(c.position(), "reserved chain name after table last")
+  }
   let priority = priority_of(require(2))
   let policy = policy_of(require(3))
   let any_port = []

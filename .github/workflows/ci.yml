@@ -68,6 +68,8 @@ jobs:
           git diff --exit-code -I"^// Generated (using \`moon info\`|file), DON'T EDIT IT$" -- '*.mbti'
       - name: Cross-check both release CLIs against independent IPv4 expectations
         run: python scripts/crosscheck.py
+      - name: Check saved filter control flow and evidence
+        run: python -B scripts/crosscheck_iptables.py
       - name: Verify targeted MoonBit test failures on isolated source copies
         run: python scripts/mutations.py
       - name: Verify archived Linux evidence and guard behavior offline

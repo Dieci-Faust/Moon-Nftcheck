@@ -53,7 +53,10 @@ fn parse_reference(text : String) -> @fw.PolicyFile raise Problem {
   if table.find_chain("INPUT") is None {
     raise Incomplete("iptables:\{table.span.line}", "missing INPUT chain")
   }
-  check_interface_directions(table)
+  check_reference_names(table)
+  if text.contains("ports") {
+    check_multiport(text)
+  }
   // Trace sees only one path. Check every edge once per saved table, including
   // edges behind terminal rules. An unused chain alone (FW006) is harmless.
   for d in @fw.analyze_table_topology(table) {
@@ -68,15 +71,80 @@ fn parse_reference(text : String) -> @fw.PolicyFile raise Problem {
 }
 
 ///|
-/// iptables 1.8.13 xshared.c rejects -o on INPUT and -i on OUTPUT
-/// before matching packets, including the wildcard "+". Do not apply
-/// those restrictions to user chains or to FORWARD.
-fn check_interface_directions(table : @fw.Table) -> Unit raise Problem {
+/// The published parser normalizes port ranges and loses the distinction
+/// between --dport 22:22 (valid) and --dports 22:22 (invalid). Inspect only
+/// the original multiport options. Do not search inside comments or quotes.
+fn check_multiport(text : String) -> Unit raise Problem {
+  let tokens = @fw.lex_iptables(text).tokens
+  let mut loaded = false
+  for i, token in tokens {
+    match token.kind {
+      Newline => loaded = false
+      Flag("-m" | "--match") =>
+        if tokens.get(i + 1)
+          is Some({ kind: Word("multiport") | Quoted("multiport"), .. }) {
+          loaded = true
+        }
+      Flag(
+        "--dports"
+        | "--sports"
+        | "--destination-ports"
+        | "--source-ports"
+        | "--ports",
+      ) => {
+        let pos = "iptables:\{token.span.line}"
+        guard loaded else {
+          raise Invalid(pos, "port lists require -m multiport before the list")
+        }
+        guard tokens.get(i + 1) is Some({ kind: Word(list) | Quoted(list), .. }) else {
+          raise Invalid(pos, "expected multiport list")
+        }
+        for item in list.split(",") {
+          if item.split_once(":") is Some((lo, hi)) {
+            let begin = @string.parse_int(lo, radix=10) catch {
+              _ => raise Invalid(pos, "expected a closed multiport range")
+            }
+            let end = @string.parse_int(hi, radix=10) catch {
+              _ => raise Invalid(pos, "expected a closed multiport range")
+            }
+            if begin >= end {
+              raise Invalid(pos, "multiport range must increase")
+            }
+          }
+        }
+      }
+      _ => ()
+    }
+  }
+}
+
+///|
+/// iptables 1.8.13 xshared.c checks byte counts including any trailing '+'.
+/// Both C buffers reserve one byte for the terminating NUL.
+fn check_reference_names(table : @fw.Table) -> Unit raise Problem {
   for chain in table.chains {
-    if chain.name != "INPUT" && chain.name != "OUTPUT" {
-      continue
+    if @utf8.encode(chain.name).length() > 28 ||
+      chain.name.has_prefix("-") ||
+      chain.name.has_prefix("!") {
+      raise Invalid(
+        "iptables:\{chain.span.line}",
+        "invalid chain name (maximum 28 bytes, no initial '-' or '!')",
+      )
+    }
+    if @fw.is_builtin_target_extension(chain.name) {
+      raise Unsupported(
+        "iptables:\{chain.span.line}",
+        "chain name conflicts with a known target extension",
+      )
     }
     for rule in chain.rules {
+      if (rule.in_iface is Some(name) && @utf8.encode(name).length() > 15) ||
+        (rule.out_iface is Some(name) && @utf8.encode(name).length() > 15) {
+        raise Invalid(
+          "iptables:\{rule.line}",
+          "interface name exceeds 15 bytes",
+        )
+      }
       if chain.name == "INPUT" && rule.out_iface is Some(_) {
         raise Invalid(
           "iptables:\{rule.line}",

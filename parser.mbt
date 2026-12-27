@@ -20,6 +20,10 @@ fn Statement::position(self : Statement) -> String {
 ///|
 /// Keep diagnostics and the upstream parser on the same physical lines.
 fn policy_text(text : String, source : String) -> String raise Problem {
+  if text.split_once("\u0000") is Some((before, _)) {
+    let line = before.split("\n").count()
+    raise Invalid("\{source}:\{line}", "embedded NUL in rule text")
+  }
   if !text.contains_char('\r') {
     return text
   }

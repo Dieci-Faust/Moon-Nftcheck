@@ -1,5 +1,6 @@
 import {
   "Dieci-Faust/moon_fwcheck" @fw,
+  "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/json",
   "moonbitlang/core/string",
 }

@@ -12,6 +12,14 @@
 
 两端有差异时保留种子、策略序号、文本与首个不同的查询和输出。复现时保持 Python 版本及种子，重新构建两个后端。该模型只针对 nft 侧的合成子集，不能证明所有输入等价。
 
+## M2.5 · 对照侧独立逐包模型
+
+[第二个模型](../scripts/crosscheck_iptables.py)使用种子 251，只复用构建路径。直接从无环链和有序谓词构造保存文本与预期，不依赖 Moon-Fwcheck 的解析或追踪。依据 [iptables 1.8.13](https://netfilter.org/projects/iptables/files/iptables-1.8.13.tar.xz) 的 `iptables/iptables.8.in` 第 78–83、171–175、306–321 行。递归访问用户链时，普通 jump 在返回后恢复当前链，goto 将返回传给上一个 jump 调用者。INPUT 的显式返回或自然结束引用 INPUT 声明位置。
+
+76 份策略包含两种默认策略、直接 RETURN、九组地址前缀、两层 jump/goto 的四种组合以及调换先后顺序的重叠规则。每端核对 3,788 项地址与端口查询，另外 5 个错误批次检查隐藏的无效目标、循环、接口缺失和 REJECT。错误批次须退出 2 且标准输出为空。另有 [MoonBit 控制流](../iptables_flow_test.mbt)与[插入、否定和文本边界](../iptables_predicates_test.mbt)的独立手写预期。
+
+新增预检依据同一归档的 `iptables/xshared.c` 第 1044–1065、1380–1393 行、`include/linux/netfilter/x_tables.h` 第 7 行、`extensions/libxt_multiport.c` 第 103–138 行。链名上限 28 个 UTF-8 字节，接口名含末尾通配符最多 15 字节。已知目标扩展与用户链重名时不猜测环境。用发布包公开词法接口检查 multiport 的模块和闭区间，区分单端口范围。未模拟每种扩展的完整语法，也未运行真实流量。
+
 ## MoonBit 变形测试
 
 [四组变形预期](../properties_test.mbt)检查拆分前缀、调换互斥与重叠规则、改变未使用字段、失败批次后复用链。等价动作仍需核对命中位置随原文移动。两个独立对照是[查询字段验证](../queries_test.mbt)和[对照中明确使用目的地址与源端口](../reference_test.mbt)。后一项一次只改变一个字段，nft 结果不变，iptables 侧分别回到默认策略。
@@ -37,5 +45,6 @@
 moon build --target wasm --release --deny-warn
 moon build --target js --release --deny-warn
 python scripts/crosscheck.py
+python -B scripts/crosscheck_iptables.py
 python scripts/mutations.py
 ```

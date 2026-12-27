@@ -5,6 +5,31 @@ fn reference_issue(text : String) -> @moon_nftcheck.Problem raise {
 }
 
 ///|
+test "reference preserves destination address and source port independently" {
+  let saved =
+    #|*filter
+    #|:INPUT DROP [0:0]
+    #|-A INPUT -d 198.51.100.20/32 -p tcp -m tcp --sport 42000 -j ACCEPT
+    #|COMMIT
+  let packets =
+    #|[
+    #|  {"src":"192.0.2.9","dst":"198.51.100.20","proto":"tcp","sport":42000,"dport":443},
+    #|  {"src":"192.0.2.9","dst":"198.51.100.21","proto":"tcp","sport":42000,"dport":443},
+    #|  {"src":"192.0.2.9","dst":"198.51.100.20","proto":"tcp","sport":42001,"dport":443}
+    #|]
+  let rows = @moon_nftcheck.parse_nft(sample_nft).evaluate(
+    packets,
+    iptables_v4=saved,
+  )
+  assert_eq(rows.map(r => r.iptables.unwrap().to_string()), [
+    "ACCEPT rule L3", "DROP policy L2", "DROP policy L2",
+  ])
+  assert_eq(rows.map(r => r.nft.to_string()), [
+    "ACCEPT rule L4", "ACCEPT rule L4", "ACCEPT rule L4",
+  ])
+}
+
+///|
 test "illegal built-in interface directions invalidate even wildcard and unreachable rules" {
   for
     rule in [

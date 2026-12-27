@@ -95,7 +95,14 @@ moon info --target wasm,js
 
 以上测试包含[九个来自公开项目的案例](docs/public-cases.md)。按上游测试中的规则特征独立构造输入，分别检查可确定的裁决、未支持的条件及缺少必要信息时的停止位置。
 
-独立抽查需要 Python 3.10+ 标准库。在构建两个 release 产物后运行 `python scripts/crosscheck.py`。脚本用固定种子生成合成策略，按原始顺序逐条匹配，并与两个 CLI 的动作、来源、行号和查询顺序比对。库和 CLI 运行时无需 Python。
+[差分和变异测试](docs/differential.md)使用 Python 3.10+ 标准库。库和 CLI 运行时无需 Python。构建两个 release 产物后，在根目录执行以下两项检查。
+
+```sh
+python scripts/crosscheck.py
+python scripts/mutations.py
+```
+
+前者用固定种子的线性模型比对 211 份不同策略，每端 13,058 项查询和 4 项文件检查。后者只在临时源码副本中逐一引入 20 处错误，检查对应的 MoonBit 断言能否发现它们。
 
 [probe](probe/) 是附件原有的独立模块。在该目录另跑 `moon tree --json`、`moon check --target wasm --deny-warn`、`moon test --target wasm` 和 `moon test --target js`。它验证公共网络类型的复用，双栈探针通过不表示本项目支持 IPv6。
 

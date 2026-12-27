@@ -21,6 +21,7 @@
 | `compatibility_test.mbt` 与 [兼容性清单](docs/compatibility.md) | 解析语义边界、固定版本资料和本项目的排版约定。诊断变化时一并核对 |
 | `public_*_test.mbt` 与 [公开案例](docs/public-cases.md) | 保留上游版本、原始特征、合成改写和独立预期，避免把局部测试外推到完整规则集 |
 | `scripts/crosscheck.py` | 两个 release 产物构建后执行 `python scripts/crosscheck.py`。独立模型保持线性扫描，避免复制生产索引逻辑 |
+| `properties_test.mbt`、`scripts/mutations.py` | [变形与变异](docs/differential.md)。运行 `python scripts/mutations.py`。重构后检查变异片段与预先指定的断言，编译失败不能当作检出 |
 | `probe/` | 独立模块，验证注册表调用。根目录测试不会替它运行 |
 | `pkg.generated.mbti` | 用 `moon info` 更新并审阅差异。不要手改生成文件 |
 

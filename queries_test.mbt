@@ -5,6 +5,16 @@ fn query_issue(text : String) -> @moon_nftcheck.Problem raise {
 }
 
 ///|
+test "destination is required and validated even without a reference" {
+  let missing = sample_queries.replace(old="\"dst\":\"198.51.100.20\",", new="")
+  let v6 = sample_queries.replace(old="198.51.100.20", new="2001:db8::1")
+  let bad = sample_queries.replace(old="198.51.100.20", new="198.51.100.256")
+  assert_true(query_issue(missing) is Incomplete("packets[0].dst", _))
+  assert_true(query_issue(v6) is Unsupported("packets[0].dst", _))
+  assert_true(query_issue(bad) is Invalid("packets[0].dst", _))
+}
+
+///|
 test "JSON syntax errors carry one-based line and UTF-16 column" {
   assert_true(query_issue("[\r\n{\"src\":\r\n}]") is Invalid("packets:3:1", _))
   assert_true(query_issue("[\"🔥\",!]") is Invalid("packets:1:7", _))

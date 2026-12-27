@@ -47,6 +47,18 @@ moon run cmd/main --target wasm -- --multi fixtures/multichain.nft fixtures/pack
 
 多链模式每包一行 JSON，`packet` 从 1 开始，`verdict` 是给定基础链的聚合动作，`path` 按优先级分组。每个命中包含表名、链名、是否必经及原文证据。未传对照文件时 `iptables` 为 null。库调用使用 `parse_ruleset(text).evaluate(packets, iptables_v4?=reference)`。多链最多 128 条基础链，每批路径成员总数至多 65,536。多链模式必须显式指定，文件本身名为 `--multi` 时请写成 `./--multi`。详见[多链语义](docs/multichain.md)。
 
+### 同优先级的链
+
+```sh
+moon run cmd/main --target js -- --multi fixtures/tied.nft fixtures/packets.json
+```
+
+[同级示例](fixtures/tied.nft)中 `web` 和 `peers` 的优先级都是 0。结果中的 `order_known: false` 表示存在多条可能的访问路径。组内按表名和链名展示，`required: true` 表示所有合法顺序都将访问这条链。
+
+- 第 1 项可能被第 4 行或第 8 行拒绝。两条链的 `required` 都为 false，最终动作仍为 DROP。实际只会执行其中一个拒绝。
+- 第 2 项只有 `peers` 会拒绝。它必经，`web` 可能未被访问。
+- 第 4 项两条链都允许，所以两条都必经，随后到达优先级 10 的 `audit`。
+
 ## 构建与独立使用
 
 ```sh
@@ -85,7 +97,7 @@ fn inspect_batch(
 | --- | --- | --- |
 | 确定裁决 | `DROP rule L5`、`ACCEPT policy L3` | 按原顺序输出完整批次，退出 0 |
 | `invalid` | CIDR 越界、JSON 格式错误 | 给出位置和原因，退出 2 |
-| `unsupported` | 第二条链、命名集合 | 给出位置和原因，退出 2 |
+| `unsupported` | 默认模式的第二条链、命名集合 | 给出位置和原因，退出 2 |
 | `incomplete` | 缺少查询字段、对照缺少 COMMIT | 给出位置和原因，退出 2 |
 
 `Decision.line` 和 `Decision.column` 是对应文件内从 1 开始的行号和起始列。nft 规则与其他语句共用一行时，CLI 会显示列号。例如第 4 行有 8 个前导空格，内容为 `tcp dport 443 accept; tcp dport 6379 accept`，两条规则分别显示 `L4:9` 和 `L4:31`。制表符按一列计。单条规则及默认策略保留原有输出格式。
@@ -130,7 +142,7 @@ python -B scripts/crosscheck_multichain.py
 python scripts/mutations.py
 ```
 
-独立模型分别比对 nft 的 211 份策略、13,058 项查询和 4 项文件检查，以及 iptables 的 76 份策略、3,788 项查询和 5 个错误批次。变异脚本只在临时源码副本中逐一引入 20 处错误，检查对应的 MoonBit 断言能否发现它们。
+独立模型分别比对 nft 的 211 份策略、13,058 项查询和 4 项文件检查，以及 iptables 的 76 份策略、3,788 项查询和 5 个错误批次。多链差分核对 98 份策略的 1,782 项完整路径，其中 727 项有多种合法次序。变异脚本只在临时源码副本中逐一引入 25 处错误，检查对应的 MoonBit 断言能否发现它们。
 
 [压力测试](scripts/stress.py)分别用 4,096 条不同端口规则和不限端口规则，重复回放 1,024 项查询并逐行核对，再单测末条命中与各个上限。耗时仅供参考。用 `python -B scripts/test_check_linux.py` 离线核对 [28 个共享样本](fixtures/official.json)与已记录的工具诊断。普通测试和 CI 不调用系统规则工具。另行复测 Linux 工具的环境要求与限制见[隔离检查说明](docs/linux-check.md)。
 

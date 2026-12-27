@@ -34,8 +34,9 @@
 | 7–12 | 颠倒候选顺序、错误切片、索引取源端口、匹配取目的地址、宽松接受数字或重复键 |
 | 13–14 | 向对照传递错误的目的地址、源端口 |
 | 15–20 | 漏查环或无效跳转、误判畸形 COMMIT、混淆 REJECT 与 DROP、误用接口方向、误分类接口信息不足 |
+| 21–25 | 有符号优先级减法溢出、多拒绝时错误标记必经、漏掉多拒绝终止、覆盖先前的未知顺序、按长度排列同级表名 |
 
-这 20 处是选定的错误模式，不能用检出数推断全部缺陷的覆盖率。变异测试不改工作区生产文件。
+这 25 处是选定的错误模式，不能用检出数推断全部缺陷的覆盖率。变异测试不改工作区生产文件。
 
 ## 复测
 
@@ -46,5 +47,7 @@ moon build --target wasm --release --deny-warn
 moon build --target js --release --deny-warn
 python scripts/crosscheck.py
 python -B scripts/crosscheck_iptables.py
+python -B scripts/multichain_model.py
+python -B scripts/crosscheck_multichain.py
 python scripts/mutations.py
 ```

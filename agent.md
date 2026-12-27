@@ -7,7 +7,7 @@
 - 核心算法、语义、诊断和关键测试使用 MoonBit。JS 入口只负责 Node 文件读取。CLI 不直接实现策略语义。
 - 仅从 Mooncakes 引用 `Dieci-Faust/moon_fwcheck@0.3.0` 的根包。不得导入其 internal、依赖主仓路径、修改主仓，或引入其他配套仓作为运行前提。升级时先评审公开签名、诊断行为和回归样例。
 - 只用附件或合成输入。不得读取主机规则、集群凭据，修改防火墙或发包。M2.4 的外部核对仅限[固定样本的隔离检查](docs/linux-check.md)。不得降级到宿主环境或用 sudo 绕过隔离失败。其他外部验证和逐包试验另行授权。不要自动推送、建远端、打标签或发布。
-- 先验证整个候选文本，再求值。未知条件不能跳过，信息不足不能归入 DROP。不得根据一次 accept 推断多链的最终裁决。两侧行号分别引用。
+- 先验证整个候选文本，再求值。未知条件不能跳过，信息不足不能归入 DROP。不得根据一次 accept 推断多链的最终裁决。同级组内名称排序只供展示。新增可修改包或状态的规则前，重新审查同级成员独立性。两侧行号分别引用。
 - 先写预期、边界和反例。重要阶段在提交前安排未参与实现的子智能体独立审核，记录复现、处理结论和复测结果。
 
 ## 文件与验证
@@ -15,7 +15,7 @@
 | 文件 | 责任 |
 | --- | --- |
 | `model.mbt`、`parser.mbt`、`keywords.mbt` | 诊断、基础链、全局保留词、带行列的规则和端口索引 |
-| `multichain.mbt`、`multichain_test.mbt` | 多链解析和求值通过显式新入口。运行 `python -B scripts/crosscheck_multichain.py` 逐字段核对 JSON 与独立预期 |
+| `multichain.mbt`、`multichain_test.mbt`、`tied_test.mbt` | 多链解析和求值通过显式新入口。运行 `python -B scripts/crosscheck_multichain.py` 逐字段核对 JSON 与独立预期 |
 | `queries.mbt`、`reference.mbt` | 按语句顺序合并候选规则，iptables 全表预检和可选 INPUT 追踪 |
 | `cmd/main/` | 参数、严格 UTF-8 输入、输出和退出码 |
 | `limits.mbt`、`limits_test.mbt`、`scripts/stress.py` | 处理前预检、按批次累计预算、临界值与末条命中。两端 release 构建后运行 `python -B scripts/stress.py` |

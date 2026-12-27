@@ -41,6 +41,14 @@ EDITS = [
      'chain.name == "FORWARD" && rule.out_iface', "illegal built-in interface directions"),
     ("reference", 'Incomplete(pos, "iptables requires interface information")',
      'Unsupported(pos, "iptables requires interface information")', "I2 an unknown input interface"),
+    ("multichain", "a.priority.compare(b.priority)", "a.priority - b.priority",
+     "cross-table names coexist and Int32 extremes"),
+    ("multichain", "drops == 1 &&", "drops > 0 &&", "tied required membership"),
+    ("multichain", "if drops > 0", "if drops == 1", "tied allows continue"),
+    ("multichain", "order_known && step.order_known", "step.order_known",
+     "tied allows continue"),
+    ("multichain", "a.table.lexical_compare(b.table)", "a.table.compare(b.table)",
+     "tied display order preserves"),
 ]
 
 

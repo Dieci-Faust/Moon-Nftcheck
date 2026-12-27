@@ -27,12 +27,17 @@ fn[T] fatal(message : String) -> T {
 }
 
 ///|
-fn paths(prefix : Int32) -> ArrayView[String] {
+fn paths(prefix : Int32) -> (Bool, ArrayView[String]) {
   let args = @env.args()[prefix:]
-  guard args.length() == 2 || args.length() == 3 else {
-    fatal("usage: moon-nftcheck <input.nft> <packets.json> [after.v4]")
+  let multi = args is ["--multi", ..]
+  let files = if multi { args[1:] } else { args }
+  guard (files.length() == 2 || files.length() == 3) &&
+    !files.contains("--multi") else {
+    fatal(
+      "usage: moon-nftcheck [--multi] <input.nft> <packets.json> [after.v4]",
+    )
   }
-  args
+  (multi, files)
 }
 
 ///|
@@ -47,8 +52,74 @@ fn decode(path : String, bytes : Bytes?) -> String {
 }
 
 ///|
-fn run(files : Array[String]) -> Unit {
+fn verdict_json(verdict : @nft.Verdict) -> Json {
+  match verdict {
+    Accept => "ACCEPT"
+    Drop => "DROP"
+  }
+}
+
+///|
+fn decision_json(d : @nft.Decision) -> Json {
+  {
+    "verdict": verdict_json(d.verdict),
+    "origin": match d.origin {
+      Rule => "rule"
+      Policy => "policy"
+    },
+    "line": Json(d.line),
+    "column": Json(d.column),
+  }
+}
+
+///|
+fn hit_json(hit : @nft.ChainHit) -> Json {
+  {
+    "table": Json(hit.table),
+    "chain": Json(hit.chain),
+    "required": Json(hit.required),
+    "decision": decision_json(hit.decision),
+  }
+}
+
+///|
+fn step_json(step : @nft.PriorityStep) -> Json {
+  {
+    "priority": Json(step.priority),
+    "order_known": Json(step.order_known),
+    "hits": Json::array(step.hits.map(hit_json)),
+  }
+}
+
+///|
+fn path_json(packet : Int32, row : @nft.PathFinding) -> Json {
+  {
+    "packet": Json(packet),
+    "verdict": verdict_json(row.verdict),
+    "order_known": Json(row.order_known),
+    "path": Json::array(row.path.map(step_json)),
+    "iptables": match row.iptables {
+      Some(d) => decision_json(d)
+      None => Json::null()
+    },
+  }
+}
+
+///|
+fn run(files : Array[String], multi~ : Bool) -> Unit {
   let reference = files.get(2)
+  if multi {
+    let rows = @nft.parse_ruleset(files[0]).evaluate(
+      files[1],
+      iptables_v4?=reference,
+    ) catch {
+      err => fatal(err.to_string())
+    }
+    for i, row in rows {
+      println(path_json(i + 1, row).stringify())
+    }
+    return
+  }
   let rows = @nft.parse_nft(files[0]).evaluate(files[1], iptables_v4?=reference) catch {
     err => fatal(err.to_string())
   }
@@ -97,12 +168,13 @@ async fn read_file(path : String, i : Int32) -> Bytes? {
 ///|
 #cfg(any(target="native", target="wasm"))
 async fn main {
+  let (multi, names) = paths(1)
   let files = []
-  for i, path in paths(1) {
+  for i, path in names {
     let bytes = read_file(path, i) catch { _ => None }
     files.push(decode(path, bytes))
   }
-  run(files)
+  run(files, multi~)
 }
 
 ///|
@@ -133,13 +205,14 @@ extern "js" fn read_node(path : String, limit : Int32) -> FixedArray[Bytes] =
 ///|
 #cfg(target="js")
 fn main {
+  let (multi, names) = paths(2)
   let files = []
-  for i, path in paths(2) {
+  for i, path in names {
     let result = read_node(path, MAX_FILE_BYTES)
     if result.length() > 1 {
       file_limit(i)
     }
     files.push(decode(path, result.get(0)))
   }
-  run(files)
+  run(files, multi~)
 }

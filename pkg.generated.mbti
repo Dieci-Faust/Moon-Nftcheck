@@ -8,6 +8,8 @@ import {
 // Values
 pub fn parse_nft(String) -> Chain raise Problem
 
+pub fn parse_ruleset(String) -> Ruleset raise Problem
+
 // Errors
 #derive(Eq, @debug.Debug)
 pub(all) suberror Problem {
@@ -26,6 +28,14 @@ pub struct Chain {
   // private fields
 }
 pub fn Chain::evaluate(Self, String, iptables_v4? : String) -> Array[Finding] raise Problem
+
+#derive(Eq, @debug.Debug)
+pub struct ChainHit {
+  table : String
+  chain : String
+  required : Bool
+  decision : Decision
+}
 
 #derive(Eq, @debug.Debug)
 pub struct Decision {
@@ -48,6 +58,26 @@ pub(all) enum Origin {
   Rule
   Policy
 }
+
+#derive(Eq, @debug.Debug)
+pub struct PathFinding {
+  verdict : Verdict
+  order_known : Bool
+  path : Array[PriorityStep]
+  iptables : Decision?
+}
+
+#derive(Eq, @debug.Debug)
+pub struct PriorityStep {
+  priority : Int32
+  order_known : Bool
+  hits : Array[ChainHit]
+}
+
+pub struct Ruleset {
+  // private fields
+}
+pub fn Ruleset::evaluate(Self, String, iptables_v4? : String) -> Array[PathFinding] raise Problem
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Verdict {

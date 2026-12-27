@@ -2,9 +2,9 @@
 
 [![三平台 CI](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/workflows/ci.yml) · [MIT License](LICENSE)
 
-一个独立的 MoonBit 离线检查器。给定一条 IPv4 nftables input 基础链和有序的 TCP 查询，它会指出每项查询命中的规则或默认策略，并标出原文行号。可以另外提供一份 iptables 保存文件，查看同一组查询在 `filter/INPUT` 的停止位置。
+一个独立的 MoonBit 离线检查器。给定 IPv4 nftables input 基础链和有序的 TCP 查询，它会指出每项查询命中的规则或默认策略，并标出原文行号。可以另外提供一份 iptables 保存文件，查看同一组查询在 `filter/INPUT` 的停止位置。
 
-这个版本只处理[首轮样例](fixtures/input.nft)所需的子集。程序只读传入的本地文件，不读取主机规则，不修改防火墙，不发送测试包。
+默认模式保留[单链样例](fixtures/input.nft)的行为，`--multi` 可在同一输入文件中追踪多张表、多个 input 基础链。程序只读传入的本地文件，不读取主机规则，不修改防火墙，不发送测试包。
 
 ## 从源码运行
 
@@ -36,6 +36,16 @@ moon run cmd/main --target js -- fixtures/input.nft fixtures/packets.json
 第 1 项是 Redis 规则明确拒绝，第 2 项是 HTTPS 规则放行，第 3 项是外部 SSH 落到默认拒绝。第 4 项的源地址 `192.0.2.10` 属于管理网，两侧分别命中第 6、8 行。只将 nft 侧的 `192.0.2.0/24` 改为 `192.0.2.0/30`，第 4 项就会变成 `nft=DROP policy L3 iptables=ACCEPT rule L8`。
 
 每一列的行号只指向本列文件。四包结果一致仅说明这四项查询在指定入口上的表现。[Linux 隔离检查](docs/linux-check.md)另行验证了两份规则能通过指定版本的工具检查。未执行内核逐包实测。
+
+## 多链路径
+
+```sh
+moon run cmd/main --target wasm -- --multi fixtures/multichain.nft fixtures/packets.json fixtures/after.v4
+```
+
+[双表示例](fixtures/multichain.nft)把优先级 10 的表写在前面。按数值升序，优先级 -10 的 `entry.gate` 先执行。第 2 项 HTTPS 查询在第 11 行获得允许，随后被 `services.gate` 第 3 行的策略拒绝。对照侧仍是第 6 行允许。四项最终动作依次为 DROP、DROP、DROP、ACCEPT。
+
+多链模式每包一行 JSON，`packet` 从 1 开始，`verdict` 是给定基础链的聚合动作，`path` 按优先级分组。每个命中包含表名、链名、是否必经及原文证据。未传对照文件时 `iptables` 为 null。库调用使用 `parse_ruleset(text).evaluate(packets, iptables_v4?=reference)`。多链最多 128 条基础链，每批路径成员总数至多 65,536。多链模式必须显式指定，文件本身名为 `--multi` 时请写成 `./--multi`。详见[多链语义](docs/multichain.md)。
 
 ## 构建与独立使用
 
@@ -69,7 +79,7 @@ fn inspect_batch(
 - 规则形式为 `[ip saddr IPv4/CIDR] [tcp dport PORT] accept|drop`，条件按此顺序结合，允许无条件裁决。端口为单个十进制数 0–65535。前缀长度和端口都用无多余前导零的十进制写法。首个命中决定当前链结果，无命中才引用策略。
 - [查询](fixtures/packets.json)为非空 JSON 数组。每项恰好包含 `src`、`dst` 两个 IPv4 地址字符串、`proto` 值 `"tcp"`、`sport` 和 `dport` 两个 0–65535 的十进制整数。保留顺序和重复项。
 - [对照](fixtures/after.v4)只接受单个显式 `*filter` 表，须声明 `:INPUT` 策略并以 `COMMIT` 结束。先检查全表的无效跳转、链循环、链名和接口名长度、内建链的接口方向及 multiport 范围，再从 INPUT 追踪。INPUT 不能指定输出接口，OUTPUT 不能指定输入接口，通配符 `+` 也不例外。即使错误跳转位于无条件放行之后，也会阻止输出。单纯的孤立链或规则遮蔽不阻止追踪。未建模的匹配、接口信息不足和 REJECT 均不转换为 DROP。
-- 其他表或链、ip6/inet、集合、服务名、跳转、连接状态等均在 nft 首轮模型之外。后续基础链仍可能拒绝已被当前链接受的包，因此必须先检查全文。当前检查器只识别约定文法，无法替代 nft 的语法检查。
+- 额外的表与链仅限多链模式。ip6/inet、集合、服务名、跳转、连接状态等均在 nft 首轮模型之外。后续基础链仍可能拒绝已被当前链接受的包，因此必须先检查全文。当前检查器只识别约定文法，无法替代 nft 的语法检查。
 
 | 状态 | 示例 | CLI 行为 |
 | --- | --- | --- |
@@ -116,6 +126,7 @@ python scripts/crosscheck.py
 python -B scripts/crosscheck_iptables.py
 python -B scripts/stress.py
 python -B scripts/multichain_model.py
+python -B scripts/crosscheck_multichain.py
 python scripts/mutations.py
 ```
 

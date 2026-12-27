@@ -284,17 +284,7 @@ fn rule_of(s : Statement, order : Int32) -> (Int32?, NftRule) raise Problem {
 }
 
 ///|
-/// Validate the entire candidate before any query can observe an accept.
-pub fn parse_nft(text : String) -> Chain raise Problem {
-  let stmts = statements(text)
-  fn require(i : Int32) -> Statement raise Problem {
-    guard stmts.get(i) is Some(s) else {
-      let line = text.split("\n").count()
-      raise Invalid("nft:\{line}", "unexpected end of input")
-    }
-    s
-  }
-  let t = require(0)
+fn table_name(t : Statement) -> String raise Problem {
   // nft defaults an omitted family to IPv4. Our subset requires it explicitly.
   if t.words is ["table", name, "{"] && !is_reserved(name) {
     raise Unsupported(t.position(), "expected an explicit ip family")
@@ -308,55 +298,139 @@ pub fn parse_nft(text : String) -> Chain raise Problem {
       raise Unsupported(t.position(), "only the ip family is modeled")
     _ => raise Invalid(t.position(), "unknown table family")
   }
-  let table = identifier(table, t.position())
-  let c = require(1)
+  identifier(table, t.position())
+}
+
+///|
+fn chain_name(c : Statement) -> String raise Problem {
   guard c.words is ["chain", name, "{"] else {
     if c.words is ["chain", ..] {
       raise Invalid(c.position(), "expected chain NAME {")
     }
-    raise Unsupported(c.position(), "expected one base chain")
+    raise Unsupported(c.position(), "expected a base chain")
   }
-  let name = identifier(name, c.position())
-  // The scanner enters SCANSTATE_LAST even for a table name. In that
-  // context "never" and "used" are tokens, not unquoted chain names.
-  if table == "last" && name is ("never" | "used") {
-    raise Invalid(c.position(), "reserved chain name after table last")
+  identifier(name, c.position())
+}
+
+///|
+/// Parse one complete document, retaining physical coordinates. Keep the
+/// single-chain entry point strict even if an additional chain looks harmless.
+fn parse_chains(text : String, multi : Bool) -> Array[Chain] raise Problem {
+  let stmts = statements(text)
+  fn require(i : Int32) -> Statement raise Problem {
+    guard stmts.get(i) is Some(s) else {
+      let line = text.split("\n").count()
+      raise Invalid("nft:\{line}", "unexpected end of input")
+    }
+    s
   }
-  let priority = priority_of(require(2))
-  let policy = policy_of(require(3))
-  let any_port = []
-  let by_port : Map[Int32, Array[NftRule]] = Map([])
-  let mut i = 4
+  let tables : Map[String, Bool] = Map([])
+  let chains : Array[Chain] = []
+  let mut i = 0
+  let mut after_last = false
   while true {
-    let s = require(i)
+    let t = require(i)
+    let table = table_name(t)
+    if tables.contains(table) {
+      raise Invalid(t.position(), "duplicate table declaration")
+    }
+    if after_last && table is ("never" | "used") {
+      raise Unsupported(t.position(), "ambiguous identifier after last")
+    }
+    tables[table] = true
+    after_last = after_last || table == "last"
+    let names : Map[String, Bool] = Map([])
     i += 1
-    if s.words is ["}"] {
+    while true {
+      let c = require(i)
+      let name = chain_name(c)
+      if names.contains(name) {
+        raise Invalid(c.position(), "duplicate chain declaration in table")
+      }
+      // The scanner enters SCANSTATE_LAST even for a table name. The
+      // adjacent case is tool-verified. Do not guess across later blocks.
+      if after_last && name is ("never" | "used") {
+        if table == "last" && names.is_empty() {
+          raise Invalid(c.position(), "reserved chain name after table last")
+        }
+        raise Unsupported(c.position(), "ambiguous identifier after last")
+      }
+      if chains.length() >= MAX_CHAINS {
+        raise Unsupported(c.position(), "more than 128 base chains")
+      }
+      names[name] = true
+      after_last = after_last || name == "last"
+      let priority = priority_of(require(i + 1))
+      let policy = policy_of(require(i + 2))
+      let any_port = []
+      let by_port : Map[Int32, Array[NftRule]] = Map([])
+      i += 3
+      while true {
+        let s = require(i)
+        i += 1
+        if s.words is ["}"] {
+          break
+        }
+        let (key, rule) = rule_of(s, i)
+        match key {
+          Some(port) => by_port.get_or_init(port, () => []).push(rule)
+          None => any_port.push(rule)
+        }
+      }
+      chains.push({ table, name, priority, policy, any_port, by_port, })
+      let end = require(i)
+      if end.words is ["chain", ..] {
+        if !multi {
+          raise Unsupported(
+            end.position(),
+            "multiple chains: accept may be followed by drop",
+          )
+        }
+        continue
+      }
+      guard end.words is ["}"] else {
+        if multi &&
+          end.words
+          is [
+            "set"
+            | "map"
+            | "flowtable"
+            | "counter"
+            | "flags"
+            | "comment"
+            | "define"
+            | "include"
+            | "quota"
+            | "limit"
+            | "ct",
+            ..,
+          ] {
+          raise Unsupported(
+            end.position(),
+            "only base chains are modeled inside the table",
+          )
+        }
+        raise Invalid(end.position(), "expected end of table")
+      }
+      i += 1
       break
     }
-    let (key, rule) = rule_of(s, i)
-    match key {
-      Some(port) => by_port.get_or_init(port, () => []).push(rule)
-      None => any_port.push(rule)
-    }
-  }
-  let end = require(i)
-  if end.words is ["chain", ..] {
-    raise Unsupported(
-      end.position(),
-      "multiple chains: accept may be followed by drop",
-    )
-  }
-  guard end.words is ["}"] else {
-    raise Invalid(end.position(), "expected end of table")
-  }
-  if stmts.get(i + 1) is Some(extra) {
+    guard stmts.get(i) is Some(extra) else { break }
     if extra.words is ["}", ..] {
       raise Invalid(extra.position(), "unexpected closing brace")
     }
-    raise Unsupported(
-      extra.position(),
-      "additional tables or statements after the table",
-    )
+    if !multi || !(extra.words is ["table", ..]) {
+      raise Unsupported(
+        extra.position(),
+        "additional tables or statements after the table",
+      )
+    }
   }
-  { table, name, priority, policy, any_port, by_port, }
+  chains
+}
+
+///|
+/// Validate the entire candidate before any query can observe an accept.
+pub fn parse_nft(text : String) -> Chain raise Problem {
+  parse_chains(text, false)[0]
 }

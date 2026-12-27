@@ -15,6 +15,7 @@
 | 文件 | 责任 |
 | --- | --- |
 | `model.mbt`、`parser.mbt`、`keywords.mbt` | 诊断、基础链、全局保留词、带行列的规则和端口索引 |
+| `multichain.mbt`、`multichain_test.mbt` | 多链解析和求值通过显式新入口。运行 `python -B scripts/crosscheck_multichain.py` 逐字段核对 JSON 与独立预期 |
 | `queries.mbt`、`reference.mbt` | 按语句顺序合并候选规则，iptables 全表预检和可选 INPUT 追踪 |
 | `cmd/main/` | 参数、严格 UTF-8 输入、输出和退出码 |
 | `limits.mbt`、`limits_test.mbt`、`scripts/stress.py` | 处理前预检、按批次累计预算、临界值与末条命中。两端 release 构建后运行 `python -B scripts/stress.py` |

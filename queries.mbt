@@ -183,13 +183,13 @@ fn Chain::decide(
 }
 
 ///|
-/// Evaluate an ordered JSON batch. No row is returned on an uncertain trace.
-/// The optional reference traces only filter/INPUT, using its own source lines.
-pub fn Chain::evaluate(
-  self : Chain,
+/// Both entry points validate the whole batch, trace INPUT only once per
+/// packet and share budgets across all of their chain visits.
+fn[T] evaluate_batch(
   packets : String,
-  iptables_v4? : String,
-) -> Array[Finding] raise Problem {
+  iptables_v4 : String?,
+  decide : (Query, Budget, Decision?) -> T raise Problem,
+) -> Array[T] raise Problem {
   let queries = read_queries(packets)
   let reference = match iptables_v4 {
     Some(text) => Some(parse_reference(text))
@@ -202,7 +202,21 @@ pub fn Chain::evaluate(
       Some(policy) => Some(trace_reference(policy, query, i, budget))
       None => None
     }
-    rows.push({ nft: self.decide(query, budget), iptables, })
+    rows.push(decide(query, budget, iptables))
   }
   rows
+}
+
+///|
+/// Evaluate an ordered JSON batch. No row is returned on an uncertain trace.
+/// The optional reference traces only filter/INPUT, using its own source lines.
+pub fn Chain::evaluate(
+  self : Chain,
+  packets : String,
+  iptables_v4? : String,
+) -> Array[Finding] raise Problem {
+  evaluate_batch(packets, iptables_v4, (query, budget, iptables) => {
+    nft: self.decide(query, budget),
+    iptables,
+  })
 }

@@ -18,6 +18,7 @@
 | `queries.mbt`、`reference.mbt` | 按语句顺序合并候选规则，iptables 全表预检和可选 INPUT 追踪 |
 | `cmd/main/` | 参数、严格 UTF-8 输入、输出和退出码 |
 | `limits.mbt`、`limits_test.mbt`、`scripts/stress.py` | 处理前预检、按批次累计预算、临界值与末条命中。两端 release 构建后运行 `python -B scripts/stress.py` |
+| `multichain_contract_test.mbt`、`scripts/multichain_model.py` | [多链契约](docs/multichain.md)与先验路径。运行 `python -B scripts/multichain_model.py`，小规模枚举仅用于独立验证 |
 | `scenario_test.mbt`、`parser_test.mbt`、`queries_test.mbt`、`reference_test.mbt`、`fixtures/` | 手写预期与反例。`moon.pkg` 用 `moon tool embed` 将三份原始文件和共享样本清单生成仅供测试的字符串 |
 | `compatibility_test.mbt` 与 [兼容性清单](docs/compatibility.md) | 解析语义边界、固定版本资料和本项目的排版约定。诊断变化时一并核对 |
 | `public_*_test.mbt` 与 [公开案例](docs/public-cases.md) | 保留上游版本、原始特征、合成改写和独立预期，避免把局部测试外推到完整规则集 |

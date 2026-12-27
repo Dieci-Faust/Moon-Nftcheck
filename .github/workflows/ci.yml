@@ -72,6 +72,8 @@ jobs:
         run: python -B scripts/crosscheck_iptables.py
       - name: Exercise bounded inputs and repeated workloads
         run: python -B scripts/stress.py
+      - name: Validate the independent multichain model by permutation
+        run: python -B scripts/multichain_model.py
       - name: Verify targeted MoonBit test failures on isolated source copies
         run: python scripts/mutations.py
       - name: Verify archived Linux evidence and guard behavior offline

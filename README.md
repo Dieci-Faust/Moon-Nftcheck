@@ -115,6 +115,7 @@ moon info --target wasm,js
 python scripts/crosscheck.py
 python -B scripts/crosscheck_iptables.py
 python -B scripts/stress.py
+python -B scripts/multichain_model.py
 python scripts/mutations.py
 ```
 
@@ -124,7 +125,7 @@ python scripts/mutations.py
 
 [probe](probe/) 是附件原有的独立模块。在该目录另跑 `moon tree --json`、`moon check --target wasm --deny-warn`、`moon test --target wasm` 和 `moon test --target js`。它验证公共网络类型的复用，双栈探针通过不表示本项目支持 IPv6。
 
-[架构与前期调研](docs/design.md) · [兼容性与依据](docs/compatibility.md) · [路线图](ROADMAP.md) · [接手说明](agent.md) · [开发日志](docs/development-log.md) · [三平台 CI](.github/workflows/ci.yml)
+[架构与前期调研](docs/design.md) · [兼容性与依据](docs/compatibility.md) · [多链语义](docs/multichain.md) · [路线图](ROADMAP.md) · [接手说明](agent.md) · [开发日志](docs/development-log.md) · [三平台 CI](.github/workflows/ci.yml)
 
 ## 许可证
 

@@ -87,6 +87,66 @@ test "missing operands and malformed priority are not unsupported features" {
 }
 
 ///|
+test "unknown chain declarations are distinct from known but unmodeled hooks" {
+  for
+    spec in [
+      "type fliter hook input", "type filter hook inpt", "type filter hook ingress",
+      "type filter hook egress",
+    ] {
+    let text = sample_nft.replace(old="type filter hook input", new=spec)
+    assert_true(nft_issue(text) is Invalid("nft:3:9", _))
+  }
+  for
+    spec in [
+      "type nat hook input", "type route hook output", "type filter hook forward",
+      "type filter hook prerouting", "type filter hook postrouting", "type $kind hook input",
+      "type filter hook $where",
+    ] {
+    let text = sample_nft.replace(old="type filter hook input", new=spec)
+    assert_true(nft_issue(text) is Unsupported("nft:3:9", _))
+  }
+}
+
+///|
+test "input priority names are specific to their family and hook" {
+  for bad in ["dstnat", "out", "fliter", "filter_2"] {
+    let text = sample_nft.replace(old="priority 0", new="priority \{bad}")
+    assert_true(nft_issue(text) is Invalid("nft:3:9", _))
+  }
+  for
+    other in [
+      "raw", "mangle", "security", "srcnat", "$weight", "filter+2", "filter - 1",
+    ] {
+    let text = sample_nft.replace(old="priority 0", new="priority \{other}")
+    assert_true(nft_issue(text) is Unsupported("nft:3:9", _))
+  }
+}
+
+///|
+test "octal and hexadecimal numbers must not be read as decimal fields" {
+  for number in ["017777777777", "-020000000000", "-0x10"] {
+    let text = sample_nft.replace(old="priority 0", new="priority \{number}")
+    assert_true(nft_issue(text) is Unsupported("nft:3:9", _))
+  }
+  for port in ["022", "0x16"] {
+    let text = sample_nft.replace(old="443", new=port)
+    assert_true(nft_issue(text) is Unsupported("nft:4", _))
+  }
+  for prefix in ["024", "0X18"] {
+    let text = sample_nft.replace(old="/24", new="/\{prefix}")
+    assert_true(nft_issue(text) is Unsupported("nft:6", _))
+  }
+  for prefix in ["08", "0x", "0x2g"] {
+    let text = sample_nft.replace(old="/24", new="/\{prefix}")
+    assert_true(nft_issue(text) is Invalid("nft:6", _))
+  }
+  for cidr in ["300.0.0.1/024", "192.0.2.0/024/1"] {
+    let text = sample_nft.replace(old="192.0.2.0/24", new=cidr)
+    assert_true(nft_issue(text) is Invalid("nft:6", _))
+  }
+}
+
+///|
 test "extra braces and malformed CR are never ignored" {
   assert_true(nft_issue(sample_nft + "}\n") is Invalid("nft:9", _))
   let text = sample_nft.replace(old="443 accept\n", new="443 accept\r\r\n")

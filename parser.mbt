@@ -65,14 +65,22 @@ fn statements(text : String) -> Array[Statement] raise Problem {
 }
 
 ///|
+fn simple_identifier(name : String) -> Bool {
+  for i, c in name {
+    if !c.is_ascii_alphabetic() && !(i > 0 && (c.is_ascii_digit() || c == '_')) {
+      return false
+    }
+  }
+  !name.is_empty()
+}
+
+///|
 fn identifier(name : String, pos : String) -> String raise Problem {
   if is_reserved(name) {
     raise Invalid(pos, "reserved word '\{name}' cannot be an unquoted name")
   }
-  for i, c in name {
-    if !c.is_ascii_alphabetic() && !(i > 0 && (c.is_ascii_digit() || c == '_')) {
-      raise Unsupported(pos, "expected a simple table or chain identifier")
-    }
+  if !simple_identifier(name) {
+    raise Unsupported(pos, "expected a simple table or chain identifier")
   }
   // Accepted identifiers are ASCII. NFT_NAME_MAXLEN includes a NUL byte.
   if name.length() > 255 {
@@ -94,14 +102,32 @@ fn priority_of(s : Statement) -> Int32 raise Problem {
       pos, "expected type filter hook input priority <integer or filter>",
     )
   }
+  if kind.has_prefix("$") || hook.has_prefix("$") {
+    raise Unsupported(pos, "chain declaration variable")
+  }
+  // nftables 1.1.3 checks the chain type and resolves the hook in its
+  // family before evaluating priority. This parser only reaches IPv4 here.
+  guard kind is ("filter" | "nat" | "route") else {
+    raise Invalid(pos, "unknown chain type")
+  }
+  guard hook is ("prerouting" | "input" | "forward" | "output" | "postrouting") else {
+    raise Invalid(pos, "invalid hook for the ip family")
+  }
   if kind != "filter" || hook != "input" {
     raise Unsupported(pos, "only type filter hook input is modeled")
   }
   if number == "filter" {
     return 0
   }
+  // Only simple names are checked. Variables and expressions remain outside
+  // the model. See std_prio_family_hook_compat in nftables src/rule.c.
+  if simple_identifier(number) &&
+    !(number is ("raw" | "mangle" | "security" | "srcnat")) {
+    raise Invalid(pos, "invalid named priority for the ip input hook")
+  }
   let digits = number.strip_prefix("-").unwrap_or(number[:])
-  if !digits.is_empty() && !digits.iter().all(c => c.is_ascii_digit()) {
+  if nondecimal_literal(digits) ||
+    (!digits.is_empty() && !digits.iter().all(c => c.is_ascii_digit())) {
     raise Unsupported(pos, "expected a decimal priority or filter")
   }
   let n = @string.parse_int(number, radix=10) catch {
@@ -135,6 +161,19 @@ fn policy_of(s : Statement) -> Decision raise Problem {
 }
 
 ///|
+/// The nft lexer treats a leading 0 as octal and 0x as hexadecimal.
+/// Recognize those spellings for diagnostics only. A bare 0 is canonical.
+fn nondecimal_literal(value : StringView) -> Bool {
+  if value.has_prefix("0x") || value.has_prefix("0X") {
+    return value.length() > 2 &&
+      value[2:].iter().all(c => c.is_ascii_hexdigit())
+  }
+  value.length() > 1 &&
+  value.has_prefix("0") &&
+  value.iter().all(c => c >= '0' && c <= '7')
+}
+
+///|
 fn source_range(cidr : String, pos : String) -> @fw.IpRange raise Problem {
   if !cidr.contains("/") ||
     cidr.has_prefix("$") ||
@@ -142,6 +181,11 @@ fn source_range(cidr : String, pos : String) -> @fw.IpRange raise Problem {
     raise Unsupported(pos, "expected an IPv4 source CIDR")
   }
   guard @fw.IpRange::parse_cidr(cidr) is Some(net) else {
+    if cidr.split_once("/") is Some((addr, prefix)) &&
+      nondecimal_literal(prefix) &&
+      @fw.Ipv4Addr::parse(addr.to_owned()) is Some(_) {
+      raise Unsupported(pos, "expected a decimal IPv4 prefix length")
+    }
     raise Invalid(pos, "invalid source CIDR")
   }
   if net.is_v6() {
@@ -152,7 +196,8 @@ fn source_range(cidr : String, pos : String) -> @fw.IpRange raise Problem {
 
 ///|
 fn single_port(value : String, pos : String) -> @fw.PortRange raise Problem {
-  if value.contains_any(chars="{,:@$}") ||
+  if nondecimal_literal(value[:]) ||
+    value.contains_any(chars="{,:@$}") ||
     value.iter().any(c => c.is_ascii_alphabetic()) ||
     (value.contains("-") && !value.has_prefix("-")) {
     raise Unsupported(pos, "only one numeric TCP destination port is modeled")

@@ -63,10 +63,10 @@ fn inspect_batch(
 
 ## 输入和结果边界
 
-- 文件使用 UTF-8。CLI 读取文件时允许文件开头有一个 UTF-8 BOM，仍严格检查其余字节。库接口接收已解码且不含 BOM 的字符串。两份规则文本接受 LF 和 CRLF。按样例排版，`table ip NAME {` 和 `chain NAME {` 各占一行，两个右花括号分别独立成行。允许空行、制表符和 `#` 注释。
+- 文件使用 UTF-8。CLI 读取文件时允许文件开头有一个 UTF-8 BOM，仍严格检查其余字节。库接口接收已解码且不含 BOM 的字符串。两份规则文本接受 LF 和 CRLF。这些兼容处理仅限本项目。与外部工具核对时使用无 BOM、LF 结尾的样本。按样例排版，`table ip NAME {` 和 `chain NAME {` 各占一行，两个右花括号分别独立成行。允许空行、制表符和 `#` 注释。
 - 表名和链名最长 255 个 ASCII 字节，以英文字母开头，后续可含数字和下划线。未加引号的名称区分大小写，不能使用 `drop` 等全局保留词。`input`、`filter` 和 `last` 可以作名称。
 - 只接受 `type filter hook input priority N` 和接下来的一次显式 `policy accept` 或 `policy drop`。N 为规范的有符号十进制 Int32 或 `filter`（0）。语句用分号或换行分隔。
-- 规则形式为 `[ip saddr IPv4/CIDR] [tcp dport PORT] accept|drop`，条件按此顺序结合，允许无条件裁决。端口为单个十进制数 0–65535。首个命中决定当前链结果，无命中才引用策略。
+- 规则形式为 `[ip saddr IPv4/CIDR] [tcp dport PORT] accept|drop`，条件按此顺序结合，允许无条件裁决。端口为单个十进制数 0–65535。前缀长度和端口都用无多余前导零的十进制写法。首个命中决定当前链结果，无命中才引用策略。
 - [查询](fixtures/packets.json)为非空 JSON 数组。每项恰好包含 `src`、`dst` 两个 IPv4 地址字符串、`proto` 值 `"tcp"`、`sport` 和 `dport` 两个 0–65535 的十进制整数。保留顺序和重复项。
 - [对照](fixtures/after.v4)只接受单个显式 `*filter` 表，须声明 `:INPUT` 策略并以 `COMMIT` 结束。先检查全表的无效跳转、链循环和内建链的接口方向，再从 INPUT 追踪。INPUT 不能指定输出接口，OUTPUT 不能指定输入接口，通配符 `+` 也不例外。即使错误跳转位于无条件放行之后，也会阻止输出。单纯的孤立链或规则遮蔽不阻止追踪。未建模的匹配、接口信息不足和 REJECT 均不转换为 DROP。
 - 其他表或链、ip6/inet、集合、服务名、跳转、连接状态等均在 nft 首轮模型之外。后续基础链仍可能拒绝已被当前链接受的包，因此必须先检查全文。当前检查器只识别约定文法，无法替代 nft 的语法检查。
@@ -97,7 +97,7 @@ moon info --target wasm,js
 
 [probe](probe/) 是附件原有的独立模块。在该目录另跑 `moon tree --json`、`moon check --target wasm --deny-warn`、`moon test --target wasm` 和 `moon test --target js`。它验证公共网络类型的复用，双栈探针通过不表示本项目支持 IPv6。
 
-[架构与前期调研](docs/design.md) · [路线图](ROADMAP.md) · [接手说明](agent.md) · [开发日志](docs/development-log.md) · [三平台 CI](.github/workflows/ci.yml)
+[架构与前期调研](docs/design.md) · [兼容性与依据](docs/compatibility.md) · [路线图](ROADMAP.md) · [接手说明](agent.md) · [开发日志](docs/development-log.md) · [三平台 CI](.github/workflows/ci.yml)
 
 ## 许可证
 

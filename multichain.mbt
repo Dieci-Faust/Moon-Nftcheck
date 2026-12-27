@@ -1,7 +1,7 @@
 ///|
 /// A complete document of IPv4 filter/input base chains.
-pub struct Ruleset {
-  priv chains : Array[Chain]
+struct Ruleset {
+  chains : Array[Chain]
 }
 
 ///|

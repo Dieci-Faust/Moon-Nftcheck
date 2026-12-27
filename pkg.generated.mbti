@@ -74,9 +74,7 @@ pub struct PriorityStep {
   hits : Array[ChainHit]
 }
 
-pub struct Ruleset {
-  // private fields
-}
+type Ruleset
 pub fn Ruleset::evaluate(Self, String, iptables_v4? : String) -> Array[PathFinding] raise Problem
 
 #derive(Eq, @debug.Debug)

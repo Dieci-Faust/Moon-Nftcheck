@@ -48,28 +48,48 @@ const ARG_OFFSET = 1
 const ARG_OFFSET = 2
 
 ///|
-/// Only the four embedded source files are inputs. Never ignore an attempted
-/// file override, or emit a partial report if either comparison fails.
-fn main {
-  if @env.args().length() != ARG_OFFSET {
-    eprintln("M4.4 takes no arguments (fixed fixtures)")
-    @env.exit(2)
+fn comparison_report(
+  pair : String,
+  left : @nft.Chain,
+  right : @nft.Chain,
+) -> String {
+  let spans = compare_chains(left, right) catch {
+    err => fatal("\{pair}: \{err.to_string()}")
   }
-  let lines = [
-    "M4.4 model | IPv4 TCP 203.0.113.9:42000 -> 198.51.100.20 | filter/input",
-  ]
+  report(pair, spans)
+}
+
+///|
+const MODEL = "model | IPv4 TCP 203.0.113.9:42000 -> 198.51.100.20 | filter/input"
+
+///|
+fn demo() -> String {
+  let lines = ["M4.4 \{MODEL}"]
   for
     (pair, before, after) in [
       ("range-first.nft -> exact-first.nft", range_first, exact_first),
       ("set-first.nft -> set-exact-first.nft", set_first, set_exact_first),
     ] {
-    let spans = compare(before, after) catch {
-      err => {
-        eprintln("\{pair}: \{err.to_string()}")
-        @env.exit(2)
-      }
-    }
-    lines.push(report(pair, spans))
+    let left = parse_side("\{pair} before", before)
+    let right = parse_side("\{pair} after", after)
+    lines.push(comparison_report(pair, left, right))
   }
-  println(lines.join("\n\n"))
+  lines.join("\n\n")
+}
+
+///|
+/// Validate each file in argument order. Only publish a complete result.
+async fn main {
+  let args = @env.args()[ARG_OFFSET:]
+  let output = match args {
+    [] => demo()
+    [before, after] => {
+      let left = load_chain("before", before)
+      let right = load_chain("after", after)
+      let pair = "\{label(before)} -> \{label(after)}"
+      "M4.6 \{MODEL}\n\n" + comparison_report(pair, left, right)
+    }
+    _ => fatal("usage: m44 [<before.nft> <after.nft>]")
+  }
+  println(output)
 }

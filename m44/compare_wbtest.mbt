@@ -11,6 +11,13 @@ fn chain(body : String, policy~ : String = "accept") -> String {
 }
 
 ///|
+fn compare(before : String, after : String) -> Array[Span] raise @nft.Problem {
+  let left = @nft.parse_nft(before)
+  let right = @nft.parse_nft(after)
+  compare_chains(left, right)
+}
+
+///|
 fn problem(before : String, after : String) -> @nft.Problem raise {
   ignore(compare(before, after)) catch {
     err => return err
@@ -183,9 +190,9 @@ test "one batch per side at 8192 representatives and 8388608 checks, then one ov
   assert_eq(spans.length(), 8192)
   assert_eq((spans[8191].low, spans[8191].high), (8191, 65535))
   let costly = chain(misses + "tcp dport 0 drop")
-  let checks = @nft.Unsupported("nft", "batch exceeds 8388608 rule checks")
-  assert_eq(problem(ports, costly), checks)
-  assert_eq(problem(costly, ports), checks)
+  let checks = "batch exceeds 8388608 rule checks"
+  assert_eq(problem(ports, costly), @nft.Unsupported("after nft", checks))
+  assert_eq(problem(costly, ports), @nft.Unsupported("before nft", checks))
   // The extra cut is contributed by the second input alone.
   assert_true(
     problem(ports, chain("tcp dport 8191 drop")) is Unsupported("m44", _),

@@ -12,6 +12,18 @@
 
 ## 本地交接
 
+**2027-01-01（UTC） · 总负责人完成 [M4.6 Ubuntu 专项](docs/m46.md#ubuntu-隔离内核补验)。** 用户单独授权的隔离补验已结束。两端重建与 4 份双向报告通过。四份文件各取 11 个端口，两轮共 176 条真实回环观测，128 放行、48 丢弃，均符合模型。M4.3 模拟与本次专门观测分列，保留原有默认限制，不自动重复实测。证据见本机 `_build/r7-linux-20270101/handoff.md` 和[最新日志](docs/development-log.md)。下方为 Windows 初验及历史记录。未推送、打标签或发布。
+
+**2027-01-01（UTC） · 第七轮 M4.6 本地复核。** 路径 `D:\Projects\Moon-Ntwcheck`，实际项目 Moon-Nftcheck。基线 `main`、`checkpoint-2027-01-01-r6^{}` 均为 `6e34759c3dbc5c927687cf5ffa5328fb02954384`。本轮仅工作区候选。先读[专项交接](docs/m46.md)、[路线图](ROADMAP.md)和[最新日志](docs/development-log.md)。以下旧记录的文件数、接口增量和参数约定按各轮理解。
+
+复制候选时用 `git ls-files -co --exclude-standard` 获取工作树路径，逐文件复制并核对字节。当前共 115 件，包含 `m44/` 的 11 件。尤其带上新增的 [files.mbt](m44/files.mbt)、[check_files.py](m44/check_files.py) 和 [docs/m46.md](docs/m46.md)。不要带旧构建、下载目录和生成样例。若副本在父仓 `_build/` 下，打包前只在新副本根目录建空 `.git/` 隔离上层忽略规则。保留原始工作树、历史包和证据目录。
+
+从副本先验 M4.3 固定来源，再分别复跑[根模块](docs/m45.md#复跑)和[独立消费端](docs/m46.md#复跑)。Wasm、JS 调试与发布每组应为 125 和 14 项。检查依赖仍是本地父目录根包与注册表 Fwcheck 0.3.0。根接口与 CLI 均无签名增量。无参演示必须逐字节等于 `expected.txt`。进入 `m44/` 构建两个 release 产物后跑 `python -B check_files.py`，每端 14 份完整报告、53 次拒绝且无标准输出。读权限按 moonrun 策略与 Node 入口分别核对。根归档须含 M4.6 交接并排除 `m44/`、`probe/`。
+
+运行时仅接受有序的两个规则路径。左侧读、解码、完整预检成功后再处理右侧，两侧都成功再归并解析好的切点。错误顺序、原始行列与 8,192 个代表上限必须同时保留。不要从文本猜切点或拆批求值。无参演示、运行时合成输入、M4.3 模拟、M2.4 历史工具记录和真实内核观测各自报告。真实包观测仍为零。未推送或发布，远端 CI 另验。
+
+### 第六轮交接
+
 **2027-01-01（UTC） · 第六轮总验收。** 三位独立复审者核对了切点、逐点证据和打包。根包 125 项及独立消费端 13 项在 Wasm、JS 调试和发布模式均通过。第六轮需带入下列三份新增文件，单用已跟踪文件会漏掉公开方法及其验证材料。复验记录见[专项交接](docs/m45.md#复核结果与范围)和[最新日志](docs/development-log.md)。仅本地验收。
 
 **2027-01-01（UTC） · 第六轮 M4.5 本地验收。** 项目 Moon-Nftcheck 的当前目录名为 Moon-Ntwcheck。第五轮 `main` 与 `checkpoint-2027-01-01-r5^{}` 对应 `24e2fb6df1a58768c19d379fdb454be9383c2e89`。先读[专项交接](docs/m45.md)、[路线图](ROADMAP.md)和[开发日志末尾](docs/development-log.md)。新增的 [dport_cuts.mbt](dport_cuts.mbt)、[黑盒测试](dport_cuts_test.mbt)与[专项文档](docs/m45.md)都要随候选带上。未修改发布版本。以下第五轮及更早内容按当时的源码和测试数量理解。
@@ -52,6 +64,7 @@
 | `scripts/crosscheck_sets.py` | 两端构建后运行 `python -B scripts/crosscheck_sets.py`。按原文线性查找并在临时源码中逐包核对费用，不向 CLI 增加调试字段 |
 | `fixtures/m43/`、`scripts/check_m43.py`、`scripts/test_check_m43.py`、`scripts/crosscheck_m43.py` | M4.3 独立手算清单、模拟正负例、离线核验与两个入口的模型回放。无调用系统规则工具的入口 |
 | `m44/compare.mbt`、`m44/main.mbt` | 独立模块，分段与整批求值、完整命中证据合并、双侧闭区间输出。只导入本仓公开根包及标准库 |
+| `m44/files.mbt`、`m44/check_files.py` | 运行时普通文件限长读取、严格解码与两侧预检。双端同一构建切换样例、受限读取、坐标、整批失败和正反向逐点对照 |
 | `m44/oracle_wbtest.mbt`、`m44/compare_wbtest.mbt` | 独立全枚举、逐点直接查询、故意损坏区间、坐标和来源、整批停止及上限两侧 |
 | `multichain.mbt`、`multichain_test.mbt`、`tied_test.mbt` | 多链解析和求值通过显式新入口。运行 `python -B scripts/crosscheck_multichain.py` 逐字段核对 JSON 与独立预期 |
 | `queries.mbt`、`reference.mbt` | 按语句顺序合并候选规则，iptables 全表预检和可选 INPUT 追踪 |

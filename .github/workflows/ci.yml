@@ -100,6 +100,8 @@ jobs:
               for name in ("dport_cuts.mbt", "dport_cuts_test.mbt", "pkg.generated.mbti", "docs/m45.md"):
                   if package.read(name) != Path(name).read_bytes():
                       raise SystemExit(f"Missing or stale M4.5 file: {name}")
+              if package.read("docs/m46.md") != Path("docs/m46.md").read_bytes():
+                  raise SystemExit("Missing or stale M4.6 handoff")
               if any(p.startswith(("probe/", "m44/", "_build/", ".mooncakes/")) for p in package.namelist()):
                   raise SystemExit("Unexpected module or cache in package")
           PY
@@ -123,7 +125,7 @@ jobs:
           python -B scripts/check_m43.py --simulation fixtures/m43/simulation.json
           python -B scripts/test_check_m43.py
           python -B scripts/crosscheck_m43.py
-      - name: Verify the M4.4 hand report using M4.5 cuts from the local library
+      - name: Verify the M4.4 demo and M4.6 runtime files using local M4.5 cuts
         working-directory: m44
         run: |
           moon tree --json | python -c '
@@ -148,9 +150,11 @@ jobs:
             moon check --target "$backend" --deny-warn
             moon test . --target "$backend" --deny-warn
             moon test . --target "$backend" --release --deny-warn
+            moon build . --target "$backend" --release --deny-warn
             moon run . --target "$backend" --release --deny-warn \
               | tr -d '\r' | diff -u expected.txt -
           done
+          python -B check_files.py
       - name: Verify targeted MoonBit test failures on isolated source copies
         run: python scripts/mutations.py
       - name: Verify archived Linux evidence and guard behavior offline

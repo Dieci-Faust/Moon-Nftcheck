@@ -27,6 +27,7 @@ fn oracle_pair(
 fn audit_spans(
   spans : Array[Span],
   with_set : Bool,
+  reverse~ : Bool = false,
 ) -> Result[(Int32, Int32, Int32), String] {
   let mut next = 0
   let mut changed = 0
@@ -41,8 +42,13 @@ fn audit_spans(
       oracle_hit(spans[i - 1].after) == oracle_hit(s.after) {
       return Err("redundant split at \{next}")
     }
+    let (old, new) = if reverse {
+      (s.after, s.before)
+    } else {
+      (s.before, s.after)
+    }
     while next <= s.high {
-      guard oracle_pair(next, with_set, s.before, s.after) else {
+      guard oracle_pair(next, with_set, old, new) else {
         return Err("wrong evidence at \{next}")
       }
       if s.before.verdict != s.after.verdict {
@@ -67,6 +73,18 @@ test "independent hand table covers each pair exactly once at all 65536 ports" {
   assert_eq(audit_spans(sets, true), Ok((1, 3, 65532)))
   assert_eq(ranges.length(), 5)
   assert_eq(sets.length(), 7)
+}
+
+///|
+test "reversing the input files exchanges both pieces of evidence at every port" {
+  let ranges = compare(exact_first, range_first)
+  let sets = compare(set_exact_first, set_first)
+  assert_eq(audit_spans(ranges, false, reverse=true), Ok((1, 2, 65533)))
+  assert_eq(audit_spans(sets, true, reverse=true), Ok((1, 3, 65532)))
+  assert_eq(ranges.length(), 5)
+  assert_eq(sets.length(), 7)
+  assert_eq(audit_spans(ranges, false), Err("wrong evidence at 8000"))
+  assert_eq(audit_spans(sets, true), Err("wrong evidence at 22"))
 }
 
 ///|

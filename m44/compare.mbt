@@ -49,15 +49,29 @@ fn queries(cuts : Array[Int32]) -> String {
 }
 
 ///|
+fn evaluate_side(
+  side : String,
+  chain : @nft.Chain,
+  packets : String,
+) -> Array[@nft.Finding] raise @nft.Problem {
+  chain.evaluate(packets) catch {
+    Invalid(at, why) => raise @nft.Invalid("\{side} \{at}", why)
+    Unsupported(at, why) => raise @nft.Unsupported("\{side} \{at}", why)
+    Incomplete(at, why) => raise @nft.Incomplete("\{side} \{at}", why)
+  }
+}
+
+///|
 /// Within a gap all dport predicates are constant. The other four fields
 /// are fixed, so the first matching statement (or policy) is constant too.
-fn compare(before : String, after : String) -> Array[Span] raise @nft.Problem {
-  let left = @nft.parse_nft(before)
-  let right = @nft.parse_nft(after)
+fn compare_chains(
+  left : @nft.Chain,
+  right : @nft.Chain,
+) -> Array[Span] raise @nft.Problem {
   let cuts = merge_cuts(left.dport_cuts(), right.dport_cuts())
   let packets = queries(cuts)
-  let old = left.evaluate(packets)
-  let new = right.evaluate(packets)
+  let old = evaluate_side("before", left, packets)
+  let new = evaluate_side("after", right, packets)
   let spans : Array[Span] = []
   for i in 0..<(cuts.length() - 1) {
     let low = cuts[i]

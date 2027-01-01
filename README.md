@@ -103,7 +103,7 @@ python -B scripts/crosscheck_m43.py
 
 ## 两版规则在哪些目的端口上不同（本地 M4.4）
 
-在源码副本根目录先核对 [M4.3 固定来源](fixtures/m43/manifest.json)，通过后进入[独立消费模块](m44/)。它从本仓源码导入公开根包，构建时嵌入上述四份规则。命令不接收文件参数，原有 CLI 和注册表包不变。
+在源码副本根目录先核对 [M4.3 固定来源](fixtures/m43/manifest.json)，通过后进入[独立消费模块](m44/)。它从本仓源码导入公开根包，构建时嵌入上述四份规则。无参运行保留两组原始报告。也可在[运行时指定两份规则](#运行时比较两份本地规则本地-m46)。根 CLI 和注册表包不变。
 
 ```sh
 python -B scripts/check_m43.py
@@ -142,6 +142,24 @@ fn inspect_ports(
 以 [set-first.nft](fixtures/set-first.nft) 为例，返回 `[0, 22, 23, 8000, 8001, 8002, 8003, 65536]`。相邻两数 `p, q` 表示闭区间 `[p, q-1]`，例如 23 到 7999。0 和 65535 都能查询，**65536 只标记结束**。空链或未指定端口时返回 `[0, 65536]`。
 
 数组严格升序、无重复，每次调用都得到独立副本。被前序规则遮蔽的 8001 仍提供切点。裁决和命中位置由 `evaluate` 给出。上面的 M4.4 示例会先完整解析两版，再合并两侧切点。超过 8,192 个代表时整组停止。根目录的测试不会进入独立模块，请分别复跑[根包和消费端](docs/m45.md#复跑)。
+
+## 运行时比较两份本地规则（本地 M4.6）
+
+从源码根目录进入 `m44/`，各构建一次。在同一产物后按**旧文件、新文件**顺序给出路径。文件名有空格时分别加引号。路径相对启动程序时的工作目录解析。
+
+```sh
+cd m44
+moon build . --target wasm --release --deny-warn
+moon build . --target js --release --deny-warn
+moonrun _build/wasm/release/build/local/m44/m44.wasm ../fixtures/range-first.nft ../fixtures/exact-first.nft
+moonrun _build/wasm/release/build/local/m44/m44.wasm ../fixtures/set-first.nft ../fixtures/set-exact-first.nft
+node _build/js/release/build/local/m44/m44.js ../fixtures/set-exact-first.nft ../fixtures/set-first.nft
+python -B check_files.py
+```
+
+前两次分别得到 5、7 段，均仅在 8001 由 DROP 改为 ACCEPT。最后一对方向相反，8001 由 ACCEPT 改为 DROP。报告显示路径及各自原文的行列。换文件或改内容后直接重新运行即可。每侧仍只接收一条基础链，除目的端口外的字段与无参演示相同。
+
+每份普通文件按严格 UTF-8 解码，允许一个开头 BOM 和 CRLF。先完整预检旧文件，再预检新文件。最多 8,192 个代表，任一侧失败均退出 2，标准输出为空。受限环境中，moonrun 需要策略允许读取两份规则，Node 需要能加载 JS 并读取两份规则。无参演示无需规则读取权限。详见[运行时权限、拒绝顺序及独立复验](docs/m46.md)。该模块不随根包分发。
 
 ## 多链路径
 

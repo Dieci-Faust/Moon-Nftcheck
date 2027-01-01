@@ -12,6 +12,14 @@
 
 ## 本地交接
 
+**2027-01-01（UTC） · 第五轮提交前复核。** 三位独立复审者核对了 M4.4 分段、资源限制和交付边界。已将[消费端检查](docs/m44.md#提交前复核与-ci)接入三平台工作流，并在 Windows 新副本验证。交付源码须带齐 `m44/` 的九份文件，含 [expected.txt](m44/expected.txt)，根源码包仍须排除该目录。远端结果按实际提交另验。内核观测仍为零。
+
+**2027-01-01（UTC） · 第五轮 M4.4 本地验收。** 基线 `checkpoint-2027-01-01-r4^{}` 为 `e22bffcb2193c52f6711aeb77af0a767fb462f2c`，对应[第四轮 main Actions](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/runs/53106803504)。本轮成果仍在工作区。新建副本时把 [m44/](m44/) 的手写文件、隐藏的 `.gitignore` 及 `moon.work` 一并带上，排除旧构建、依赖和生成文件。先读[专项验收](docs/m44.md)、[路线图](ROADMAP.md)及[开发日志末尾](docs/development-log.md)。禁止把本地验证当作新的远端检查或发布。
+
+先从副本根目录跑 `python -B scripts/check_m43.py`，确认来源完整。进入 `m44/` 运行 `moon tree --json`，确认 `local/m44` 直接依赖的 Nftcheck 是父目录本地工作区成员，传递依赖仍是 registry Fwcheck 0.3.0。根模块测试不覆盖这个独立模块。按[复跑命令](docs/m44.md#复跑)分别跑 Wasm、JS，核对 11 项测试和两份输出。四份样例由构建步骤嵌入，切勿用注册表旧版或历史产物代替本仓源码。
+
+固定源、目的与源端口，仅比较一条基础链。先用 `parse_nft` 预检两版全文，再从原文抽取端点。每侧一个完整批次，不可在比较中拆批重置预算。仅测试的逐点对照分批。保持规则与策略、两侧行列及改判和仅证据变化的区别。扩展文法前先审查切点完整性，新增反例与独立逐点预期。M4.3 固定文件和 M2.4 原件保持原样。新实测须另行授权。
+
 **2027-01-01（UTC） · 第四轮 M4.3 复审。** 从 `checkpoint-2027-01-01-r4` 接手。先读[手算、计数判据和接入清单](docs/m43.md)、[开发日志末尾](docs/development-log.md)及[第五轮路线图](ROADMAP.md)。M4.4 先在独立 MoonBit 消费端做两组固定单链的全目的端口比较，核对 8001 改判和仅命中位置变化的区间。保留原构建、[固定清单](fixtures/m43/manifest.json)和历史证据。第五轮只做本地开发，不推送、发布、运行实机规则工具或发包。
 
 在新源码副本中复测，排除旧 `_build/`、`.mooncakes/` 和自动生成文件。先执行 `python -B scripts/check_m43.py`，再显式加一次 `--simulation fixtures/m43/simulation.json`。运行 `python -B scripts/test_check_m43.py` 核对 16 项，另用 `python -B scripts/test_check_linux.py` 核对原 28 项。两端 release 构建后执行 `python -B scripts/crosscheck_m43.py`，每个入口应核对 40 项与 7 批错误。不得把预期、模拟或 M2.4 历史工具诊断计入 M4.3 实测。
@@ -32,6 +40,8 @@
 | `port_set.mbt`、`port_set_test.mbt`、`port_set_wbtest.mbt` | 匿名集合的有界读取、交叠检查、成员二分、手算及候选扣费 |
 | `scripts/crosscheck_sets.py` | 两端构建后运行 `python -B scripts/crosscheck_sets.py`。按原文线性查找并在临时源码中逐包核对费用，不向 CLI 增加调试字段 |
 | `fixtures/m43/`、`scripts/check_m43.py`、`scripts/test_check_m43.py`、`scripts/crosscheck_m43.py` | M4.3 独立手算清单、模拟正负例、离线核验与两个入口的模型回放。无调用系统规则工具的入口 |
+| `m44/compare.mbt`、`m44/main.mbt` | 独立模块，分段与整批求值、完整命中证据合并、双侧闭区间输出。只导入本仓公开根包及标准库 |
+| `m44/oracle_wbtest.mbt`、`m44/compare_wbtest.mbt` | 独立全枚举、逐点直接查询、故意损坏区间、坐标和来源、整批停止及上限两侧 |
 | `multichain.mbt`、`multichain_test.mbt`、`tied_test.mbt` | 多链解析和求值通过显式新入口。运行 `python -B scripts/crosscheck_multichain.py` 逐字段核对 JSON 与独立预期 |
 | `queries.mbt`、`reference.mbt` | 按语句顺序合并候选规则，iptables 全表预检和可选 INPUT 追踪 |
 | `cmd/main/` | 参数、严格 UTF-8 输入、输出和退出码 |

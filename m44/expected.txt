@@ -1,0 +1,19 @@
+M4.4 model | IPv4 TCP 203.0.113.9:42000 -> 198.51.100.20 | filter/input
+
+range-first.nft -> exact-first.nft
+[0,7999] ACCEPT policy L3:44 -> ACCEPT policy L3:44 (same)
+[8000,8000] DROP rule L4:9 -> DROP rule L5:9 (evidence-only)
+[8001,8001] DROP rule L4:9 -> ACCEPT rule L4:9 (verdict)
+[8002,8002] DROP rule L4:9 -> DROP rule L5:9 (evidence-only)
+[8003,65535] ACCEPT policy L3:44 -> ACCEPT policy L3:44 (same)
+intervals=5 ports=65536 verdict=1 evidence-only=2 same=65533
+
+set-first.nft -> set-exact-first.nft
+[0,21] ACCEPT policy L3:44 -> ACCEPT policy L3:44 (same)
+[22,22] DROP rule L4:9 -> DROP rule L5:9 (evidence-only)
+[23,7999] ACCEPT policy L3:44 -> ACCEPT policy L3:44 (same)
+[8000,8000] DROP rule L4:9 -> DROP rule L5:9 (evidence-only)
+[8001,8001] DROP rule L4:9 -> ACCEPT rule L4:9 (verdict)
+[8002,8002] DROP rule L4:9 -> DROP rule L5:9 (evidence-only)
+[8003,65535] ACCEPT policy L3:44 -> ACCEPT policy L3:44 (same)
+intervals=7 ports=65536 verdict=1 evidence-only=3 same=65532

@@ -1,0 +1,54 @@
+import {
+  "Dieci-Faust/moon_nftcheck" @nft,
+  "moonbitlang/core/env",
+  "moonbitlang/core/hashset",
+  "moonbitlang/core/string",
+}
+
+rule(
+  name: "range_first",
+  command: "moon tool embed --text -i $input -o $output --name range_first",
+)
+
+dev_build(
+  rule: "range_first",
+  input: "../fixtures/range-first.nft",
+  output: "fixture_range_first.mbt",
+)
+
+rule(
+  name: "exact_first",
+  command: "moon tool embed --text -i $input -o $output --name exact_first",
+)
+
+dev_build(
+  rule: "exact_first",
+  input: "../fixtures/exact-first.nft",
+  output: "fixture_exact_first.mbt",
+)
+
+rule(
+  name: "set_first",
+  command: "moon tool embed --text -i $input -o $output --name set_first",
+)
+
+dev_build(
+  rule: "set_first",
+  input: "../fixtures/set-first.nft",
+  output: "fixture_set_first.mbt",
+)
+
+rule(
+  name: "set_exact_first",
+  command: "moon tool embed --text -i $input -o $output --name set_exact_first",
+)
+
+dev_build(
+  rule: "set_exact_first",
+  input: "../fixtures/set-exact-first.nft",
+  output: "fixture_set_exact_first.mbt",
+)
+
+supported_targets = "wasm+js"
+
+pkgtype(kind: "executable")

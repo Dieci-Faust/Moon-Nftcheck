@@ -96,7 +96,7 @@ jobs:
               for path in sorted(required):
                   if package.read(path.as_posix()) != path.read_bytes():
                       raise SystemExit(f"Missing or stale M4.3 evidence: {path}")
-              if any(p.startswith(("probe/", "_build/", ".mooncakes/")) for p in package.namelist()):
+              if any(p.startswith(("probe/", "m44/", "_build/", ".mooncakes/")) for p in package.namelist()):
                   raise SystemExit("Unexpected module or cache in package")
           PY
       - name: Cross-check both release CLIs against independent IPv4 expectations
@@ -119,6 +119,27 @@ jobs:
           python -B scripts/check_m43.py --simulation fixtures/m43/simulation.json
           python -B scripts/test_check_m43.py
           python -B scripts/crosscheck_m43.py
+      - name: Verify the M4.4 full-port comparison against the local library
+        working-directory: m44
+        run: |
+          moon tree --json | python -c '
+          import json, sys
+          from pathlib import Path
+          modules = json.load(sys.stdin)["modules"]
+          nft, = (m for m in modules if m["name"] == "Dieci-Faust/moon_nftcheck")
+          fw, = (m for m in modules if m["name"] == "Dieci-Faust/moon_fwcheck")
+          if nft["source"]["kind"] != "local" or not Path(nft["source"]["path"]).samefile(".."):
+              sys.exit("Expected the parent checkout for M4.4")
+          if fw["source"]["kind"] != "registry" or fw["version"] != "0.3.0":
+              sys.exit("Expected registry Fwcheck 0.3.0 for M4.4")'
+          moon fmt --check
+          for backend in wasm js; do
+            moon check --target "$backend" --deny-warn
+            moon test . --target "$backend" --deny-warn
+            moon test . --target "$backend" --release --deny-warn
+            moon run . --target "$backend" --release --deny-warn \
+              | tr -d '\r' | diff -u expected.txt -
+          done
       - name: Verify targeted MoonBit test failures on isolated source copies
         run: python scripts/mutations.py
       - name: Verify archived Linux evidence and guard behavior offline

@@ -268,3 +268,50 @@ moon package
 三位独立审查者复算了 40 项预期和 80 个计数快照，另核对 65,000 组计数轨迹、双后端双入口各 18,432 项合成查询及 96 个包成员。发现重复 `--simulation` 时后一个输入可覆盖前一个，缩写也会被接受。已拒绝这两类歧义，新增四个命令行子例，16 项离线测试通过。用 `python -B scripts/test_check_m43.py` 复测。
 
 我将[专项文档](m43.md)、脚本和夹具的源码包核对、模拟正负例及模型回放接入三平台 CI。原 28 项工具检查的历史记录不变，M4.3 实际包观测仍为零。第五轮从 `checkpoint-2027-01-01-r4` 起按[路线图](../ROADMAP.md)做独立全目的端口比较。保留固定来源，分别统计裁决变化和仅证据变化。
+
+## 2027-01-01（UTC） · Codex · 第五轮 M4.4 独立消费端与全目的端口复核
+
+**接手。** 目录 Moon-Ntwcheck，项目 Moon-Nftcheck。开始时 `git status --short --branch --untracked-files=all` 为干净的 main。HEAD 与注释标签 `checkpoint-2027-01-01-r4^{commit}` 均为 `e22bffcb2193c52f6711aeb77af0a767fb462f2c`。记录交接提供的[第四轮 main Actions 通过记录](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/runs/53106803504)，本轮未访问或触发远端。只读总目标，核对本仓接手说明、设计和日志，先在[路线图](../ROADMAP.md)列出两组手算、反例和预算。
+
+**实现。** 在 [m44/](../m44/) 新建独立 MoonBit 模块。`moon.work` 把父目录作为本地源码成员。固定 IPv4 TCP 从 `203.0.113.9:42000` 到 `198.51.100.20`，只变目的端口。先用公开 `parse_nft` 验完两版单链原文，再读取单点、区间和匿名集合的边界。不改根包、旧 CLI、语法、版本、上限或固定来源。每侧一次 `Chain::evaluate`，仅当相邻段两侧的动作、来源、行列分别一致才合并。两组都成功后才写出报告。
+
+区间组 5 段，集合组 7 段。每组独立逐点核对 65,536 项，首尾连续、无重叠。两组仅 8001 由 DROP 规则 L4:9 改为 ACCEPT 规则 L4:9。8000、8002 和集合组的 22 仍为 DROP，移至 L5:9。其余 65,533 和 65,532 个端口都落到 ACCEPT 策略 L3:44。单独构造显式允许与策略允许恰好同坐标的例子。初始断言漏算策略本身换行引起的其他端口位置变化，核对原文后修正预期。8,192 个代表与 8,388,608 次检查恰好用完均通过，各多一项均整批停止。
+
+**分工与独立复审。** 一位协作者在第四轮新副本复验旧包和双端既有模型，一位独立编写逐点手算、7 种损坏报告和每份原文 8 × 8,192 条直接查询测试。我负责实现、边界与资源反例、集成复测和交接。第三位未参与实现的审查者独立用 Python 按默认策略和逆序规则填满端口域，固定种子 4404 的 256 对合成规则共 16,777,216 对逐点结果。两端各 4,544 段的完整报告符合预期。后组未知、错误、两类越界和四种多余参数均退出 2，标准输出为空。审查指出初版格式检查失败，格式化后独立重跑通过，未见阻断项。
+
+**Windows 本地复测。** Moon 0.1.20261218、moonc v1.0.0-rc3、Node 26.13.0、Python 3.12.6。以 `git archive HEAD` 另建副本，叠加本轮手写文件，构建前核对清单和逐文件字节。排除旧构建、依赖目录及未跟踪的生成文件。已归档的历史证据逐字节保留。第四轮复跑见 `_build/m44-r4-2v89qh_6/full.log`，本轮完整回归与报告在 `_build/m44-r5-m7omikjt/candidate.log` 和同目录 `candidate-report.txt`，独立复审在 `_build/m44-audit-7p0kyj5g/final.log`。这些本地目录不随源码分发。
+
+- 根和原 probe 模块仍只依赖 registry Fwcheck 0.3.0。新模块直接依赖父目录的 Nftcheck 0.1.0。两端调试和 release 各 11 项通过，报告字节相同。根模块每端 120 项、probe 1 项、缓存注册表旧包另 2 项通过。严格检查、格式和四包逐行对照通过。两份原公开签名除生成器首行外一致。
+- 每端区间 290 项、集合 700 项及逐包费用、单链 13,058 项、iptables 3,788 项、多链 1,782 项、压力和 33 处指定变异通过。恢复后各 120 项通过。原发布归档 SHA-256 仍为 `8427d27297b7c5449b0ce89a9c2d42db2bef7ca05259ea360c736a0993af3307`。
+- M4.3 清单 SHA-256 仍为 `49b13140ccc70ab95dfd2f175961d8ca1ab65c49d4d4c0e05ee1c52f87588141`。两个模型入口每端各通过 40 项和 7 批拒绝。离线 16 项通过，模拟 40 项匹配、7 案不适用。M2.4 原 28 项和 5 项离线测试通过，样例和历史 JSON 摘要不变。
+- 交接副本共 108 份文件，见同目录 `handoff.log`。在副本初始化空 Git 根以隔离父目录忽略规则，执行 `moon package` 只生成本地归档。逐字节核对 97 个成员，保留原件、生成样例和两份许可证，排除独立模块及缓存。解压后 Wasm、JS 各 120 项、M4.3 离线 16 项和 M2.4 离线 5 项通过，见 `handoff-package.log`。
+
+按[专项手算、反例和复跑命令](m44.md#复跑)运行，再在同一副本根目录执行下列回归。旧包脚本使用本机缓存，临时目录位于源码副本之外。
+
+```sh
+moon fmt --check
+moon tree --json
+(cd probe && moon tree --json)
+for target in wasm js; do
+  (cd probe && moon check --target "$target" --deny-warn && moon test --target "$target" --deny-warn)
+  moon run cmd/main --target "$target" --release -- fixtures/input.nft fixtures/packets.json fixtures/after.v4
+done
+moon info --target 'wasm,js'
+python -B scripts/check_registry.py
+python -B scripts/crosscheck_ranges.py
+python -B scripts/crosscheck_sets.py
+python -B scripts/stress.py
+python -B scripts/crosscheck.py
+python -B scripts/crosscheck_iptables.py
+python -B scripts/multichain_model.py
+python -B scripts/crosscheck_multichain.py
+python -B scripts/mutations.py
+```
+
+本轮只验证 Windows 本地。未验证 Linux、macOS 或第五轮远端 CI。未调用系统规则工具、读取宿主规则、发包、部署探针或观察内核裁决，实际包观测为零。未暂存、提交、打标签、推送或发布。新增文法时独立读端点的逻辑可能滞后，下一步可先评审公开只读端点与差分测试的方案。隔离实测、端口 0 可观测性另行评审。
+
+## 2027-01-01（UTC） · Codex · 第五轮 M4.4 提交前复核
+
+跨仓复审发现根测试未覆盖独立模块，打包检查也未防止它误入归档。我在[三平台 CI](../.github/workflows/ci.yml)中加入本地依赖核对、双端调试和发布测试、[手算报告](../m44/expected.txt)全文比较及根包目录排除。复跑见[专项交接](m44.md#提交前复核与-ci)。
+
+Windows Git Bash 新副本含 109 份文件。根模块 Wasm、JS 各 120 项通过，M4.4 四组各 11 项通过，两个报告均与手算一致。`moon info`、`moon fmt` 通过，两份原接口仅生成器首行不同。97 个根包成员中无独立模块。另在试验副本将首组改判数改为 2、向根包加入独立模块文件，分别触发拒绝。日志位于 `_build/m44-ci-ncw_16q_/`。未重复合成规则和变异试验，未运行系统规则工具、发包或发布。远端验收由总负责人按最终提交核对。

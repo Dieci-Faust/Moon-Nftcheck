@@ -101,6 +101,30 @@ python -B scripts/crosscheck_m43.py
 
 模型回放逐端、逐入口检查 40 项和 7 个错误批次。`tool_expected` 是规则工具预期，`model_expected` 是手算结果。M4.3 未运行 Linux 规则工具，实际包观测为零。模拟报告即使全部匹配也保持 `measured_packets=0`。缺测、矛盾、跳过或工具与装载失败退出 1，记录拒载退出 2。[M2.4](docs/linux-check.md) 的 28 项历史工具检查另行复验。
 
+## 两版规则在哪些目的端口上不同（本地 M4.4）
+
+在源码副本根目录先核对 [M4.3 固定来源](fixtures/m43/manifest.json)，通过后进入[独立消费模块](m44/)。它从本仓源码导入公开根包，构建时嵌入上述四份规则。命令不接收文件参数，原有 CLI 和注册表包不变。
+
+```sh
+python -B scripts/check_m43.py
+cd m44
+moon tree --json
+moon run . --target wasm --release --deny-warn
+moon test . --target wasm --deny-warn
+moon run . --target js --release --deny-warn
+moon test . --target js --deny-warn
+```
+
+固定 IPv4 TCP 从 `203.0.113.9:42000` 到 `198.51.100.20`，只改变目的端口。每行以闭区间开头，箭头左右分别指向旧、新文件的命中行列。两组中，8001 都从第 4 行的拒绝变为第 4 行的显式允许。
+
+```text
+[8000,8000] DROP rule L4:9 -> DROP rule L5:9 (evidence-only)
+[8001,8001] DROP rule L4:9 -> ACCEPT rule L4:9 (verdict)
+[8002,8002] DROP rule L4:9 -> DROP rule L5:9 (evidence-only)
+```
+
+区间组共 5 段，集合组共 7 段，集合组的 22 也只变了位置。其余端口均走 `ACCEPT policy L3:44`。每组独立逐点核对 65,536 项。以上是单链模型推导，实际包观测为零。详见[全表、反例、限额和复跑说明](docs/m44.md)。
+
 ## 多链路径
 
 ```sh

@@ -1,0 +1,7 @@
+name = "local/m44"
+
+preferred_target = "wasm"
+
+import {
+  "Dieci-Faust/moon_nftcheck@0.1.0",
+}

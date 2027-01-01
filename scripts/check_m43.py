@@ -9,6 +9,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = "49b13140ccc70ab95dfd2f175961d8ca1ab65c49d4d4c0e05ee1c52f87588141"
+# Pin the read-only M4.5 extension separately from the original model.
+DPORT_CUTS = "379ac1dc65d4ab4ded26c1fa1144aa637484292ce09ecb84e1e69cb47ac462cf"
 COUNTERS = ("input", "rule4", "rule5", "fallthrough", "accepted")
 MAX_BYTES = 256 * 1024
 
@@ -47,7 +49,9 @@ def load_manifest(root=ROOT):
                for folder in (root, root / "cmd/main") for p in folder.glob("*.mbt")
                if not p.name.endswith(("_test.mbt", "_wbtest.mbt"))}
     sources.update(("moon.mod", "moon.pkg", "cmd/main/moon.pkg"))
-    require(sources == plan["model_sha256"].keys(), "model source inventory changed")
+    require(sources == plan["model_sha256"].keys() | {"dport_cuts.mbt"},
+            "model source inventory changed")
+    pinned(root / "dport_cuts.mbt", DPORT_CUTS)
     for name, digest in plan["model_sha256"].items():
         pinned(root / name, digest)
     files = {name: pinned(fixtures / name, digest)

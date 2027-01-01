@@ -1,8 +1,6 @@
 import {
   "Dieci-Faust/moon_nftcheck" @nft,
   "moonbitlang/core/env",
-  "moonbitlang/core/hashset",
-  "moonbitlang/core/string",
 }
 
 rule(

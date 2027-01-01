@@ -26,6 +26,27 @@ test "one representative per interval with fixed IPv4 TCP fields and no sentinel
 }
 
 ///|
+test "both rule orders expose the same complete cuts before any evaluation" {
+  for text in [range_first, exact_first] {
+    let cuts = @nft.parse_nft(text).dport_cuts()
+    assert_eq(cuts, [0, 8000, 8001, 8002, 8003, 65536])
+  }
+  for text in [set_first, set_exact_first] {
+    let cuts = @nft.parse_nft(text).dport_cuts()
+    assert_eq(cuts, [0, 22, 23, 8000, 8001, 8002, 8003, 65536])
+  }
+}
+
+///|
+test "the union keeps interleaved cuts and counts shared gaps only once" {
+  let a = @nft.parse_nft(chain("tcp dport {0,3-4,5,65535} drop"))
+  let b = @nft.parse_nft(chain("tcp dport 1-3 drop; tcp dport 65534 drop"))
+  let expected = [0, 1, 3, 4, 5, 6, 65534, 65535, 65536]
+  assert_eq(merge_cuts(a.dport_cuts(), b.dport_cuts()), expected)
+  assert_eq(merge_cuts(b.dport_cuts(), a.dport_cuts()), expected)
+}
+
+///|
 test "closed endpoints, cuts unique to each side and first-match shadowing" {
   let a = chain("tcp dport 0-1 drop\n        tcp dport 65534-65535 drop")
   let b = chain(
@@ -145,8 +166,10 @@ test "both complete texts preflight even behind a terminal verdict" {
   }
   let extra = good.replace(old="    }\n}", new="    }\nchain other {\n}\n}")
   assert_true(problem(good, extra) is Unsupported("nft:6", _))
+  assert_true(problem(extra, good) is Unsupported("nft:6", _))
   let huge_set = chain("accept; tcp dport {" + "1,".repeat(1024) + "2} drop")
   assert_true(problem(huge_set, good) is Unsupported("nft:4:17", _))
+  assert_true(problem(good, huge_set) is Unsupported("nft:4:17", _))
 }
 
 ///|
@@ -159,16 +182,22 @@ test "one batch per side at 8192 representatives and 8388608 checks, then one ov
   let spans = compare(ports, chain(misses))
   assert_eq(spans.length(), 8192)
   assert_eq((spans[8191].low, spans[8191].high), (8191, 65535))
-  assert_true(
-    problem(ports, chain(misses + "tcp dport 0 drop"))
-    is Unsupported("nft", "batch exceeds 8388608 rule checks"),
-  )
+  let costly = chain(misses + "tcp dport 0 drop")
+  let checks = @nft.Unsupported("nft", "batch exceeds 8388608 rule checks")
+  assert_eq(problem(ports, costly), checks)
+  assert_eq(problem(costly, ports), checks)
   // The extra cut is contributed by the second input alone.
   assert_true(
     problem(ports, chain("tcp dport 8191 drop")) is Unsupported("m44", _),
   )
-  let over = chain(even + "\ntcp dport 8191 drop")
+  // Even a fully shadowed chain must not bypass the representative limit.
+  let over = chain("accept\n" + even + "\ntcp dport 8191 drop")
+  assert_true(problem(over, chain("")) is Unsupported("m44", _))
+  assert_true(problem(chain(""), over) is Unsupported("m44", _))
   assert_true(
     problem(over, chain("accept\ntcp dport 65536 drop")) is Invalid("nft:5", _),
+  )
+  assert_true(
+    problem(over, chain("accept\nct state new drop")) is Unsupported("nft:5", _),
   )
 }

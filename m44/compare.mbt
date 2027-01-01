@@ -7,88 +7,29 @@ priv struct Span {
 }
 
 ///|
-/// Only called on operands from two fully validated single chains. 65536
-/// is an exclusive boundary in Int, never sent to the query interface.
-fn add_member(
-  cuts : @hashset.HashSet[Int32],
-  item : StringView,
-) -> Unit raise @nft.Problem {
-  fn number(s : StringView) -> Int32 raise @nft.Problem {
-    @string.parse_int(s, radix=10) catch {
-      _ => raise @nft.Unsupported("m44", "unrecognized port after preflight")
+/// Both chains end at the same exclusive cut, so both cursors finish
+/// together. Count each gap once, before merging any equal decisions.
+fn merge_cuts(
+  left : Array[Int32],
+  right : Array[Int32],
+) -> Array[Int32] raise @nft.Problem {
+  let cuts = []
+  let mut i = 0
+  let mut j = 0
+  while i < left.length() && j < right.length() {
+    let cut = Int32::min(left[i], right[j])
+    cuts.push(cut)
+    if cuts.length() - 1 > 8192 {
+      raise @nft.Unsupported("m44", "more than 8192 representative ports")
+    }
+    if left[i] == cut {
+      i += 1
+    }
+    if right[j] == cut {
+      j += 1
     }
   }
-  let (low, high) = match item.split_once("-") {
-    Some((a, b)) => (number(a), number(b))
-    None => {
-      let port = number(item)
-      (port, port)
-    }
-  }
-  cuts.insert(low)
-  cuts.insert(high + 1)
-  // The complete comparison needs one query per gap on each side.
-  if cuts.length() - 1 > 8192 {
-    raise @nft.Unsupported("m44", "more than 8192 representative ports")
-  }
-}
-
-///|
-/// Chain keeps its predicates private. Only recover numeric dport operands
-/// here. A set can cross lines, but each validated member fits on one line.
-/// Comments, headers (including names like dport), CIDRs and priorities
-/// must not contribute cuts. Original text remains intact for evaluation.
-fn collect_cuts(
-  text : String,
-  cuts : @hashset.HashSet[Int32],
-) -> Unit raise @nft.Problem {
-  let mut in_set = false
-  for raw in text.split("\n") {
-    let line = match raw.split_once("#") {
-      Some((body, _)) => body
-      None => raw.trim_end(chars="\r")
-    }
-    let body = line.replace_all(old="\t", new=" ")
-    for part in body.split(";") {
-      let stmt = part.trim_start(chars=" ")
-      let fragment = if in_set {
-        stmt
-      } else {
-        guard (stmt.has_prefix("tcp ") || stmt.has_prefix("ip ")) &&
-          stmt.split_once("dport ") is Some((_, tail)) else {
-          continue
-        }
-        let operand = tail.trim_start(chars=" ")
-        guard operand.strip_prefix("{") is Some(rest) else {
-          guard operand.split_once(" ") is Some((port, _)) else {
-            raise @nft.Unsupported("m44", "missing verdict after port")
-          }
-          add_member(cuts, port)
-          continue
-        }
-        rest
-      }
-      let members = match fragment.split_once("}") {
-        Some((items, _)) => {
-          in_set = false
-          items
-        }
-        None => {
-          in_set = true
-          fragment
-        }
-      }
-      for raw_item in members.split(",") {
-        let item = raw_item.trim(chars=" ")
-        if !item.is_empty() {
-          add_member(cuts, item)
-        }
-      }
-    }
-  }
-  if in_set {
-    raise @nft.Unsupported("m44", "unterminated set after preflight")
-  }
+  cuts
 }
 
 ///|
@@ -113,11 +54,7 @@ fn queries(cuts : Array[Int32]) -> String {
 fn compare(before : String, after : String) -> Array[Span] raise @nft.Problem {
   let left = @nft.parse_nft(before)
   let right = @nft.parse_nft(after)
-  let endpoints = @hashset.from_array([0, 65536])
-  collect_cuts(before, endpoints)
-  collect_cuts(after, endpoints)
-  let cuts = endpoints.iter().collect()
-  cuts.sort()
+  let cuts = merge_cuts(left.dport_cuts(), right.dport_cuts())
   let packets = queries(cuts)
   let old = left.evaluate(packets)
   let new = right.evaluate(packets)

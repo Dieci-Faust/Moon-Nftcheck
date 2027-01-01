@@ -12,6 +12,16 @@
 
 ## 本地交接
 
+**2027-01-01（UTC） · 第六轮总验收。** 三位独立复审者核对了切点、逐点证据和打包。根包 125 项及独立消费端 13 项在 Wasm、JS 调试和发布模式均通过。第六轮需带入下列三份新增文件，单用已跟踪文件会漏掉公开方法及其验证材料。复验记录见[专项交接](docs/m45.md#复核结果与范围)和[最新日志](docs/development-log.md)。仅本地验收。
+
+**2027-01-01（UTC） · 第六轮 M4.5 本地验收。** 项目 Moon-Nftcheck 的当前目录名为 Moon-Ntwcheck。第五轮 `main` 与 `checkpoint-2027-01-01-r5^{}` 对应 `24e2fb6df1a58768c19d379fdb454be9383c2e89`。先读[专项交接](docs/m45.md)、[路线图](ROADMAP.md)和[开发日志末尾](docs/development-log.md)。新增的 [dport_cuts.mbt](dport_cuts.mbt)、[黑盒测试](dport_cuts_test.mbt)与[专项文档](docs/m45.md)都要随候选带上。未修改发布版本。以下第五轮及更早内容按当时的源码和测试数量理解。
+
+在新目录逐字节复制跟踪文件及未跟踪源码，保留 `m44/` 九份文件，排除旧构建、下载依赖与自动生成的样例。若副本放在本仓 `_build/` 下，打包前在**新副本根目录**建空 `.git/` 隔离上层忽略规则，避免空包。运行[复跑命令](docs/m45.md#复跑)。根包 Wasm、JS 调试与 release 各 125 项，`m44/` 各 13 项，双端报告逐字节对照 `m44/expected.txt`。在根和独立模块分别运行 `moon fmt --check`、`moon info --target wasm,js`，核对相对第五轮仅新增 `Chain::dport_cuts`。根源码包应含方法、测试与交接文档，并排除 `m44/` 及 `probe/`。
+
+两侧先完整 `parse_nft`，再取切点。消费端只归并严格递增的副本，禁止再解析原文、过滤遮蔽、拆批或把 65536 当作查询端口。匿名集合真实成员在 `members`，不能只读取其全域匹配空间。调整索引时重跑切点副本、判据、预算、两组穷举和 36 处变异。M4.3 核验器对新增文件单独锁定摘要，原始清单不能改写。离线核验现为 17 项，M2.4 的 28 项历史记录单验。实际包观测为零。远端 CI、本地推导和实测要分别记录。
+
+### 历史交接
+
 **2027-01-01（UTC） · 第五轮提交前复核。** 三位独立复审者核对了 M4.4 分段、资源限制和交付边界。已将[消费端检查](docs/m44.md#提交前复核与-ci)接入三平台工作流，并在 Windows 新副本验证。交付源码须带齐 `m44/` 的九份文件，含 [expected.txt](m44/expected.txt)，根源码包仍须排除该目录。远端结果按实际提交另验。内核观测仍为零。
 
 **2027-01-01（UTC） · 第五轮 M4.4 本地验收。** 基线 `checkpoint-2027-01-01-r4^{}` 为 `e22bffcb2193c52f6711aeb77af0a767fb462f2c`，对应[第四轮 main Actions](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/runs/53106803504)。本轮成果仍在工作区。新建副本时把 [m44/](m44/) 的手写文件、隐藏的 `.gitignore` 及 `moon.work` 一并带上，排除旧构建、依赖和生成文件。先读[专项验收](docs/m44.md)、[路线图](ROADMAP.md)及[开发日志末尾](docs/development-log.md)。禁止把本地验证当作新的远端检查或发布。
@@ -37,6 +47,7 @@
 | 文件 | 责任 |
 | --- | --- |
 | `model.mbt`、`parser.mbt`、`keywords.mbt` | 诊断、基础链、全局保留词、带行列的规则和端口索引 |
+| `dport_cuts.mbt`、`dport_cuts_test.mbt` | 从完整单链返回调用方独占的目的端口切点，验证两个索引、顺序与所有权、重取裁决和超过查询限额的取值 |
 | `port_set.mbt`、`port_set_test.mbt`、`port_set_wbtest.mbt` | 匿名集合的有界读取、交叠检查、成员二分、手算及候选扣费 |
 | `scripts/crosscheck_sets.py` | 两端构建后运行 `python -B scripts/crosscheck_sets.py`。按原文线性查找并在临时源码中逐包核对费用，不向 CLI 增加调试字段 |
 | `fixtures/m43/`、`scripts/check_m43.py`、`scripts/test_check_m43.py`、`scripts/crosscheck_m43.py` | M4.3 独立手算清单、模拟正负例、离线核验与两个入口的模型回放。无调用系统规则工具的入口 |
@@ -61,4 +72,4 @@
 
 [CI 工作流](https://github.com/Dieci-Faust/Moon-Nftcheck/blob/main/.github/workflows/ci.yml) 使用 Windows、Linux 和 Apple Silicon macOS。仅把有实际运行记录的平台标为通过。Wasm 和 JS 共用实现，单独报告结果。新增阶段写入开发日志，列出未验证范围。仓库不跟踪 `.mooncakes/`、`_build/` 或自动生成的 `fixture_*_test.mbt`。
 
-Mooncakes 解压后检查测试源码时不会重新执行 `dev_build`。`.moonignore` 单独控制发布内容，须保留四个生成文件和两份许可证，排除独立模块 `probe/` 和缓存。更改样例或打包范围时先用 `moon package` 检查归档。CI 不登录、不发布。仅在用户明确要求发布时执行注册表预检和上传。
+Mooncakes 解压后检查测试源码时不会重新执行 `dev_build`。`.moonignore` 单独控制发布内容，须保留四个生成文件和两份许可证，排除独立模块 `probe/`、`m44/` 和缓存。更改样例或打包范围时先用 `moon package` 检查归档。CI 不登录、不发布。仅在用户明确要求发布时执行注册表预检和上传。

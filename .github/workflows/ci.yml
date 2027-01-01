@@ -61,6 +61,7 @@ jobs:
           for backend in wasm js; do
             moon check --target "$backend" --deny-warn
             moon test --target "$backend" --deny-warn
+            moon test --target "$backend" --release --deny-warn
             moon build --target "$backend" --release --deny-warn
             moon run cmd/main --target "$backend" --release -- \
               fixtures/input.nft fixtures/packets.json fixtures/after.v4 \
@@ -96,6 +97,9 @@ jobs:
               for path in sorted(required):
                   if package.read(path.as_posix()) != path.read_bytes():
                       raise SystemExit(f"Missing or stale M4.3 evidence: {path}")
+              for name in ("dport_cuts.mbt", "dport_cuts_test.mbt", "pkg.generated.mbti", "docs/m45.md"):
+                  if package.read(name) != Path(name).read_bytes():
+                      raise SystemExit(f"Missing or stale M4.5 file: {name}")
               if any(p.startswith(("probe/", "m44/", "_build/", ".mooncakes/")) for p in package.namelist()):
                   raise SystemExit("Unexpected module or cache in package")
           PY
@@ -119,20 +123,27 @@ jobs:
           python -B scripts/check_m43.py --simulation fixtures/m43/simulation.json
           python -B scripts/test_check_m43.py
           python -B scripts/crosscheck_m43.py
-      - name: Verify the M4.4 full-port comparison against the local library
+      - name: Verify the M4.4 hand report using M4.5 cuts from the local library
         working-directory: m44
         run: |
           moon tree --json | python -c '
           import json, sys
           from pathlib import Path
-          modules = json.load(sys.stdin)["modules"]
+          tree = json.load(sys.stdin)
+          modules = tree["modules"]
           nft, = (m for m in modules if m["name"] == "Dieci-Faust/moon_nftcheck")
           fw, = (m for m in modules if m["name"] == "Dieci-Faust/moon_fwcheck")
-          if nft["source"]["kind"] != "local" or not Path(nft["source"]["path"]).samefile(".."):
+          edges = [(modules[e["from"]]["name"], modules[e["to"]]["name"]) for e in tree["edges"]]
+          if (len(modules) != 3 or modules[tree["root"]]["name"] != "local/m44"
+                  or sorted(edges) != sorted([("local/m44", nft["name"]), (nft["name"], fw["name"])])):
+              sys.exit("Unexpected M4.4 dependency graph")
+          if (nft["source"]["kind"] != "local" or nft["version"] != "0.1.0"
+                  or not Path(nft["source"]["path"]).samefile("..")):
               sys.exit("Expected the parent checkout for M4.4")
           if fw["source"]["kind"] != "registry" or fw["version"] != "0.3.0":
               sys.exit("Expected registry Fwcheck 0.3.0 for M4.4")'
           moon fmt --check
+          moon info --target wasm,js
           for backend in wasm js; do
             moon check --target "$backend" --deny-warn
             moon test . --target "$backend" --deny-warn

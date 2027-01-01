@@ -23,9 +23,9 @@ import {
 }
 ```
 
-将规则和查询的文本内容传给 `@nft.parse_nft(rules).evaluate(packets)`。多链输入使用 `@nft.parse_ruleset(rules).evaluate(packets)`。完整签名见[公共接口](pkg.generated.mbti)。
+将规则和查询的文本内容传给 `@nft.parse_nft(rules).evaluate(packets)`。多链输入使用 `@nft.parse_ruleset(rules).evaluate(packets)`。本仓的[公共接口](pkg.generated.mbti)还包含仅本地源码提供的 `Chain::dport_cuts`。
 
-注册表中的 **0.1.0** 支持单值端口。本地源码仍标为 0.1.0，增加了 M4.1 区间和 M4.2 匿名集合，均未发布。`python -B scripts/check_registry.py` 在仓外核对注册表旧包的多链路径及两种新语法的拒绝结果。用 `moon test candidate_test.mbt --target wasm --deny-warn` 和相同命令的 `--target js` 复核源码候选。详见[独立安装和 Playgrounds 记录](docs/consumer.md)。
+注册表中的 **0.1.0** 支持单值端口。本地源码仍标为 0.1.0，增加了 M4.1 区间、M4.2 匿名集合和 M4.5 只读切点，均未发布。`python -B scripts/check_registry.py` 在仓外核对注册表旧包的多链路径及两种新语法的拒绝结果。用 `moon test candidate_test.mbt --target wasm --deny-warn` 和相同命令的 `--target js` 复核源码候选。详见[独立安装和 Playgrounds 记录](docs/consumer.md)。
 
 ## 从源码运行
 
@@ -124,6 +124,24 @@ moon test . --target js --deny-warn
 ```
 
 区间组共 5 段，集合组共 7 段，集合组的 22 也只变了位置。其余端口均走 `ACCEPT policy L3:44`。每组独立逐点核对 65,536 项。以上是单链模型推导，实际包观测为零。详见[全表、反例、限额和复跑说明](docs/m44.md)。
+
+## 从解析好的单链取得目的端口切点（本地 M4.5）
+
+在使用本地源码的模块中导入根包为 `@nft`。例如 [m44/](m44/) 通过 `moon.work` 使用父目录。对已完整解析的链直接调用 `dport_cuts()`，可继续用同一条链求值。
+
+```moonbit
+fn inspect_ports(
+  rules : String,
+  packets : String,
+) -> (Array[Int32], Array[@nft.Finding]) raise @nft.Problem {
+  let chain = @nft.parse_nft(rules)
+  (chain.dport_cuts(), chain.evaluate(packets))
+}
+```
+
+以 [set-first.nft](fixtures/set-first.nft) 为例，返回 `[0, 22, 23, 8000, 8001, 8002, 8003, 65536]`。相邻两数 `p, q` 表示闭区间 `[p, q-1]`，例如 23 到 7999。0 和 65535 都能查询，**65536 只标记结束**。空链或未指定端口时返回 `[0, 65536]`。
+
+数组严格升序、无重复，每次调用都得到独立副本。被前序规则遮蔽的 8001 仍提供切点。裁决和命中位置由 `evaluate` 给出。上面的 M4.4 示例会先完整解析两版，再合并两侧切点。超过 8,192 个代表时整组停止。根目录的测试不会进入独立模块，请分别复跑[根包和消费端](docs/m45.md#复跑)。
 
 ## 多链路径
 
@@ -233,7 +251,7 @@ python -B scripts/crosscheck_sets.py
 python -B scripts/mutations.py
 ```
 
-独立模型分别比对 nft 的 211 份策略、13,058 项查询和 4 项文件检查，以及 iptables 的 76 份策略、3,788 项查询和 5 个错误批次。多链差分核对 98 份策略的 1,782 项完整路径，其中 727 项有多种合法次序。区间对照另查 10 条手算查询和 16 份合成策略的 280 条路径。集合对照用 12 条手算和 688 条生成查询，逐项核对路径与候选计费。变异脚本只在临时源码副本中逐一引入 33 处错误，检查对应的 MoonBit 断言能否发现它们。
+独立模型分别比对 nft 的 211 份策略、13,058 项查询和 4 项文件检查，以及 iptables 的 76 份策略、3,788 项查询和 5 个错误批次。多链差分核对 98 份策略的 1,782 项完整路径，其中 727 项有多种合法次序。区间对照另查 10 条手算查询和 16 份合成策略的 280 条路径。集合对照用 12 条手算和 688 条生成查询，逐项核对路径与候选计费。变异脚本只在临时源码副本中逐一引入 36 处错误，检查对应的 MoonBit 断言能否发现它们。
 
 [压力测试](scripts/stress.py)分别用 4,096 条不同端口规则和不限端口规则，重复回放 1,024 项查询并逐行核对，再单测末条命中与各个上限。耗时仅供参考。用 `python -B scripts/test_check_linux.py` 离线核对 [28 个共享样本](fixtures/official.json)与已记录的工具诊断。普通测试和 CI 不调用系统规则工具。另行复测 Linux 工具的环境要求与限制见[隔离检查说明](docs/linux-check.md)。
 

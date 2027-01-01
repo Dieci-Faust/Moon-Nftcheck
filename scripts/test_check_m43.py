@@ -39,7 +39,7 @@ class PlanTests(unittest.TestCase):
 
     def test_pins_cover_source_plan_rules_and_queries(self):
         original = Path.read_bytes
-        for path in [FIXTURES / "m43/manifest.json",
+        for path in [FIXTURES / "m43/manifest.json", check.ROOT / "dport_cuts.mbt",
                      *(FIXTURES / name for name in PLAN["fixtures_sha256"]),
                      *(check.ROOT / name for name in PLAN["model_sha256"])]:
             def changed(p):
@@ -47,6 +47,19 @@ class PlanTests(unittest.TestCase):
 
             with self.subTest(path=path), patch.object(Path, "read_bytes", changed):
                 with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                    check.load_manifest()
+
+    def test_extension_is_required_and_no_other_source_is_allowed(self):
+        original = Path.glob
+        for missing, extra in [("dport_cuts.mbt", None), ("queries.mbt", None),
+                               (None, "unexpected.mbt"), (None, "cmd/main/extra.mbt")]:
+            def inventory(folder, pattern):
+                yield from (p for p in original(folder, pattern) if p.name != missing)
+                if extra and folder == (check.ROOT / extra).parent:
+                    yield check.ROOT / extra
+
+            with self.subTest(missing=missing, extra=extra), patch.object(Path, "glob", inventory):
+                with self.assertRaisesRegex(ValueError, "model source inventory changed"):
                     check.load_manifest()
 
     def test_plan_alone_has_no_observations(self):

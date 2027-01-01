@@ -65,6 +65,10 @@ EDITS = [
      "anonymous set same-line"),
     ("parser", "remaining -= members.length()", "remaining -= members.length() - 1",
      "set resource limits"),
+    ("dport_cuts", "cuts[port + 1]", "cuts[port]", "dport cuts defaults"),
+    ("dport_cuts", "cuts[range.end + 1]", "cuts[range.end]", "dport cuts retain"),
+    ("dport_cuts", "Some(members) => members", "Some(members) => [members[0]]",
+     "dport cuts preserve"),
 ]
 
 

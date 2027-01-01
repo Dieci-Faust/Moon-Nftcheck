@@ -1,0 +1,7 @@
+table ip filter {
+    chain input {
+        type filter hook input priority 0; policy accept;
+        tcp dport 0-1 drop
+        tcp dport 65534-65535 drop
+    }
+}

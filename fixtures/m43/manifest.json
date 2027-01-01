@@ -1,0 +1,206 @@
+{
+  "schema": "moon-nftcheck/m43-plan/v1",
+  "baseline": "eb501cf66be79b5506dceab774c0525b7af751e9",
+  "target": {
+    "kernel": "Linux 6.12",
+    "tool": "nftables 1.1.3",
+    "check": [
+      "nft",
+      "--check",
+      "--file",
+      "-"
+    ],
+    "hook": "ip filter/input priority 0"
+  },
+  "source": {
+    "url": "https://netfilter.org/projects/nftables/files/nftables-1.1.3.tar.xz",
+    "sha256": "9c8a64b59c90b0825e540a9b8fcb9d2d942c636f81ba50199f068fde44f34ed8"
+  },
+  "model_sha256": {
+    "cmd/main/main.mbt": "377054d3b0e16223e8aeed455c763165ed84dbd308a4499c9341ba0bff321db3",
+    "cmd/main/moon.pkg": "722699ec736858eb95d56db9f47dd4b0189fd3cfa9c85700c04806661e051af7",
+    "keywords.mbt": "54bee1dc1f27cf6904b0c96032cb27bde035b067b0f0d805821cdbb5acdfbe33",
+    "limits.mbt": "9173947d8e464a1fbe20c0f98bd0fdca4926bc5f3f26b2c4109183e03140e35b",
+    "model.mbt": "78783a0df4eaf3e69bdd36b842037baf9d82a6cbc02aaf16d35af759225c2068",
+    "moon.mod": "c7020b93cfb8913742cc97b4d9f12a5da6b1a269f49ad2c17d3d525411678fdc",
+    "moon.pkg": "dacf61c0b56ff25f98f981f7fde446e48e80e1d523a58edc33c8d35d1cbbdf4e",
+    "multichain.mbt": "7da4e3b2553031ebd79be4c83fbcf33f65a3329e6c6232563ff50dd2e1c9d105",
+    "parser.mbt": "8868db4f7223f8610414dc17f63765e5ba09f2e54a90915fa4fa5c44a37a106b",
+    "port_set.mbt": "84e984e36076daa1ba36d47ad8f17d2efe18ba49039075645c9e950a7aedf31c",
+    "queries.mbt": "f0adf7306e86b7e74dd55f08816d357e3e351734aa2adb5afced2a5a2e6dd50a",
+    "reference.mbt": "9e3eb302483de868031d91ecaef866f83001ef4a21b7a24a1a398cb37c49356c"
+  },
+  "fixtures_sha256": {
+    "exact-first.nft": "101fdee9b1227c154d6edec86627e84bed7f969be5347e2024877081529eb9f5",
+    "m43/edges.json": "8ed1b69c1ab028d5af3fb0956a5274a5fcfe6fa25a19a8e904ba9659c3ebf262",
+    "m43/missing.json": "a3874014059f0b14c0308113847e09fd669f8a92448af8ce071080727c856c1d",
+    "m43/negative.json": "ea1db6aed59844332e94078b3f9a5eab695ba5048fb15b35c0261aa0f95d7a5d",
+    "m43/overflow.json": "a209895dc0be4957999b520ef77358f3594fc154ebe81974dd2f8dd7cc19e6cf",
+    "m43/range-edges.nft": "3fb9f74f48a7022663bdf6bc47d1e696ff0e2760a70f68ee6f5d687f2b6f1734",
+    "m43/range-overflow.nft": "768ca17c2fd12443a1a7bdf8c0422163bda300074ddfafeddef37414168d33a1",
+    "m43/range-reversed.nft": "9c05c18052f4d56ef4070f19c66964d35241bf9fff02f7bf5f1b69433816a5f2",
+    "m43/set-edges.nft": "1280b4a39d7b8254007d3cfa442d3be840c3660b04d60a651f05a65253048f1d",
+    "m43/set-open.nft": "093527c4bd4195f006189b468e7933aa49c8f4c3e7d32cb77307177c100b3570",
+    "m43/set-overflow.nft": "995d86c9b6594a02a3e37a69c1acfecf1b2ffeb4afda0f22892ddd692715b8b0",
+    "range-first.nft": "64b887b35bfbc638eae5caf7d9654c60b4c59aa638b4c357848ec67e57e1eb7e",
+    "range-packets.json": "9f0d8f3e4e064f7ddd743ec6ff1757c89190cdb6e4249021ed2a565228b04841",
+    "set-exact-first.nft": "8c44ad55f1b0a82c893765091e98285df459e8c92db4dc0072afcc5cc7f035a7",
+    "set-first.nft": "6f2520a9a6545ec5c0ecd4cb04306c8c6009e427614260cbae39a11c2855c3f7",
+    "set-packets.json": "b68619621f872aba62f1af1bf5a1bee9f8f67ec69768eb91b2a06ff12af5c446"
+  },
+  "cases": [
+    {
+      "id": "range-first",
+      "rules": "range-first.nft",
+      "queries": "set-packets.json",
+      "tool_expected": "accept",
+      "decisions": [
+        "ACCEPT policy 3:44",
+        "ACCEPT policy 3:44",
+        "DROP rule 4:9",
+        "DROP rule 4:9",
+        "DROP rule 4:9",
+        "ACCEPT policy 3:44"
+      ]
+    },
+    {
+      "id": "exact-first",
+      "rules": "exact-first.nft",
+      "queries": "set-packets.json",
+      "tool_expected": "accept",
+      "decisions": [
+        "ACCEPT policy 3:44",
+        "ACCEPT policy 3:44",
+        "DROP rule 5:9",
+        "ACCEPT rule 4:9",
+        "DROP rule 5:9",
+        "ACCEPT policy 3:44"
+      ]
+    },
+    {
+      "id": "set-first",
+      "rules": "set-first.nft",
+      "queries": "set-packets.json",
+      "tool_expected": "accept",
+      "decisions": [
+        "DROP rule 4:9",
+        "ACCEPT policy 3:44",
+        "DROP rule 4:9",
+        "DROP rule 4:9",
+        "DROP rule 4:9",
+        "ACCEPT policy 3:44"
+      ]
+    },
+    {
+      "id": "set-exact-first",
+      "rules": "set-exact-first.nft",
+      "queries": "set-packets.json",
+      "tool_expected": "accept",
+      "decisions": [
+        "DROP rule 5:9",
+        "ACCEPT policy 3:44",
+        "DROP rule 5:9",
+        "ACCEPT rule 4:9",
+        "DROP rule 5:9",
+        "ACCEPT policy 3:44"
+      ]
+    },
+    {
+      "id": "range-miss",
+      "rules": "range-first.nft",
+      "queries": "m43/edges.json",
+      "tool_expected": "accept",
+      "decisions": [
+        "ACCEPT policy 3:44",
+        "ACCEPT policy 3:44",
+        "ACCEPT policy 3:44",
+        "ACCEPT policy 3:44"
+      ]
+    },
+    {
+      "id": "set-miss",
+      "rules": "set-first.nft",
+      "queries": "m43/edges.json",
+      "tool_expected": "accept",
+      "decisions": [
+        "ACCEPT policy 3:44",
+        "ACCEPT policy 3:44",
+        "ACCEPT policy 3:44",
+        "ACCEPT policy 3:44"
+      ]
+    },
+    {
+      "id": "range-edges",
+      "rules": "m43/range-edges.nft",
+      "queries": "m43/edges.json",
+      "tool_expected": "accept",
+      "decisions": [
+        "DROP rule 4:9",
+        "DROP rule 4:9",
+        "DROP rule 5:9",
+        "DROP rule 5:9"
+      ]
+    },
+    {
+      "id": "set-edges",
+      "rules": "m43/set-edges.nft",
+      "queries": "m43/edges.json",
+      "tool_expected": "accept",
+      "decisions": [
+        "DROP rule 4:9",
+        "ACCEPT policy 3:44",
+        "DROP rule 4:9",
+        "DROP rule 4:9"
+      ]
+    },
+    {
+      "id": "range-overflow",
+      "rules": "m43/range-overflow.nft",
+      "queries": "set-packets.json",
+      "tool_expected": "reject",
+      "error": "invalid nft:5"
+    },
+    {
+      "id": "range-reversed",
+      "rules": "m43/range-reversed.nft",
+      "queries": "set-packets.json",
+      "tool_expected": "reject",
+      "error": "invalid nft:5"
+    },
+    {
+      "id": "set-overflow",
+      "rules": "m43/set-overflow.nft",
+      "queries": "set-packets.json",
+      "tool_expected": "reject",
+      "error": "invalid nft:5"
+    },
+    {
+      "id": "set-open",
+      "rules": "m43/set-open.nft",
+      "queries": "set-packets.json",
+      "tool_expected": "reject",
+      "error": "invalid nft:5"
+    },
+    {
+      "id": "query-negative",
+      "rules": "range-first.nft",
+      "queries": "m43/negative.json",
+      "tool_expected": "accept",
+      "error": "invalid packets[1].dport"
+    },
+    {
+      "id": "query-overflow",
+      "rules": "set-first.nft",
+      "queries": "m43/overflow.json",
+      "tool_expected": "accept",
+      "error": "invalid packets[1].dport"
+    },
+    {
+      "id": "query-missing",
+      "rules": "set-exact-first.nft",
+      "queries": "m43/missing.json",
+      "tool_expected": "accept",
+      "error": "incomplete packets[1].dport"
+    }
+  ]
+}

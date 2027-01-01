@@ -86,6 +86,21 @@ moon run cmd/main --target wasm -- fixtures/set-exact-first.nft fixtures/set-pac
 
 可混用单值和不相交的闭区间。相邻成员有效，重复和交叠报告未支持，空集和倒序报告输入错误。集合内可以在成员前后换行，也可保留一个末逗号。规则位置指向起始行列。详见[语义表、反例与预算](docs/port-sets.md)。
 
+## 对照区间与集合（本地 M4.3）
+
+[固定清单](fixtures/m43/manifest.json)把上面四份规则放在同一组六包上比较。22 在区间组走默认允许，在集合组命中拒绝。两组换序都只有 8001 由 DROP 变为 ACCEPT。另有 0、65535 等端点和整批停止反例，详见[手算表与 Linux 对照约定](docs/m43.md)。
+
+用 Python 3.10+ 在源码根目录核对输入摘要、模拟记录和失败路径。首行只读固定清单与源码，第二行显式选择模拟样本。最后一行需先按下文构建 Wasm 和 JS 两个 release 产物。
+
+```sh
+python -B scripts/check_m43.py
+python -B scripts/check_m43.py --simulation fixtures/m43/simulation.json
+python -B scripts/test_check_m43.py
+python -B scripts/crosscheck_m43.py
+```
+
+模型回放逐端、逐入口检查 40 项和 7 个错误批次。`tool_expected` 是规则工具预期，`model_expected` 是手算结果。M4.3 未运行 Linux 规则工具，实际包观测为零。模拟报告即使全部匹配也保持 `measured_packets=0`。缺测、矛盾、跳过或工具与装载失败退出 1，记录拒载退出 2。[M2.4](docs/linux-check.md) 的 28 项历史工具检查另行复验。
+
 ## 多链路径
 
 ```sh

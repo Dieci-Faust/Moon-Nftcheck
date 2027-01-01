@@ -88,6 +88,14 @@ jobs:
                   path = Path("fixtures") / name
                   if package.read(path.as_posix()) != path.read_bytes():
                       raise SystemExit(f"Missing or stale set example: {path}")
+              m43 = Path("fixtures/m43")
+              required = {m43 / "manifest.json", m43 / "simulation.json", Path("docs/m43.md"),
+                          Path("scripts/check_m43.py"), Path("scripts/test_check_m43.py"),
+                          Path("scripts/crosscheck_m43.py")}
+              required.update(path for path in m43.iterdir() if path.is_file())
+              for path in sorted(required):
+                  if package.read(path.as_posix()) != path.read_bytes():
+                      raise SystemExit(f"Missing or stale M4.3 evidence: {path}")
               if any(p.startswith(("probe/", "_build/", ".mooncakes/")) for p in package.namelist()):
                   raise SystemExit("Unexpected module or cache in package")
           PY
@@ -105,6 +113,12 @@ jobs:
         run: python -B scripts/crosscheck_ranges.py
       - name: Cross-check anonymous TCP sets, evidence and rule checks
         run: python -B scripts/crosscheck_sets.py
+      - name: Check fixed M4.3 inputs, simulated counters and both model entry points offline
+        run: |
+          python -B scripts/check_m43.py
+          python -B scripts/check_m43.py --simulation fixtures/m43/simulation.json
+          python -B scripts/test_check_m43.py
+          python -B scripts/crosscheck_m43.py
       - name: Verify targeted MoonBit test failures on isolated source copies
         run: python scripts/mutations.py
       - name: Verify archived Linux evidence and guard behavior offline

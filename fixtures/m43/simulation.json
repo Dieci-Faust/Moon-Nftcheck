@@ -1,0 +1,387 @@
+{
+  "schema": "moon-nftcheck/m43-counters/v1",
+  "kind": "simulation",
+  "run": "sim-01",
+  "manifest_sha256": "49b13140ccc70ab95dfd2f175961d8ca1ab65c49d4d4c0e05ee1c52f87588141",
+  "target": {
+    "kernel": "Linux 6.12",
+    "tool": "nftables 1.1.3",
+    "check": [
+      "nft",
+      "--check",
+      "--file",
+      "-"
+    ],
+    "hook": "ip filter/input priority 0"
+  },
+  "cases": [
+    {
+      "id": "range-first",
+      "rules_sha256": "64b887b35bfbc638eae5caf7d9654c60b4c59aa638b4c357848ec67e57e1eb7e",
+      "queries_sha256": "b68619621f872aba62f1af1bf5a1bee9f8f67ec69768eb91b2a06ff12af5c446",
+      "tool": "accept",
+      "load": "loaded",
+      "packets": [
+        {
+          "id": "sim-01/range-first/1",
+          "dport": 22,
+          "before": {"input": 0, "rule4": 0, "rule5": 0, "fallthrough": 0, "accepted": 0},
+          "after": {"input": 1, "rule4": 0, "rule5": 0, "fallthrough": 1, "accepted": 1}
+        },
+        {
+          "id": "sim-01/range-first/2",
+          "dport": 7999,
+          "before": {"input": 1, "rule4": 0, "rule5": 0, "fallthrough": 1, "accepted": 1},
+          "after": {"input": 2, "rule4": 0, "rule5": 0, "fallthrough": 2, "accepted": 2}
+        },
+        {
+          "id": "sim-01/range-first/3",
+          "dport": 8000,
+          "before": {"input": 2, "rule4": 0, "rule5": 0, "fallthrough": 2, "accepted": 2},
+          "after": {"input": 3, "rule4": 1, "rule5": 0, "fallthrough": 2, "accepted": 2}
+        },
+        {
+          "id": "sim-01/range-first/4",
+          "dport": 8001,
+          "before": {"input": 3, "rule4": 1, "rule5": 0, "fallthrough": 2, "accepted": 2},
+          "after": {"input": 4, "rule4": 2, "rule5": 0, "fallthrough": 2, "accepted": 2}
+        },
+        {
+          "id": "sim-01/range-first/5",
+          "dport": 8002,
+          "before": {"input": 4, "rule4": 2, "rule5": 0, "fallthrough": 2, "accepted": 2},
+          "after": {"input": 5, "rule4": 3, "rule5": 0, "fallthrough": 2, "accepted": 2}
+        },
+        {
+          "id": "sim-01/range-first/6",
+          "dport": 8003,
+          "before": {"input": 5, "rule4": 3, "rule5": 0, "fallthrough": 2, "accepted": 2},
+          "after": {"input": 6, "rule4": 3, "rule5": 0, "fallthrough": 3, "accepted": 3}
+        }
+      ]
+    },
+    {
+      "id": "exact-first",
+      "rules_sha256": "101fdee9b1227c154d6edec86627e84bed7f969be5347e2024877081529eb9f5",
+      "queries_sha256": "b68619621f872aba62f1af1bf5a1bee9f8f67ec69768eb91b2a06ff12af5c446",
+      "tool": "accept",
+      "load": "loaded",
+      "packets": [
+        {
+          "id": "sim-01/exact-first/1",
+          "dport": 22,
+          "before": {"input": 0, "rule4": 0, "rule5": 0, "fallthrough": 0, "accepted": 0},
+          "after": {"input": 1, "rule4": 0, "rule5": 0, "fallthrough": 1, "accepted": 1}
+        },
+        {
+          "id": "sim-01/exact-first/2",
+          "dport": 7999,
+          "before": {"input": 1, "rule4": 0, "rule5": 0, "fallthrough": 1, "accepted": 1},
+          "after": {"input": 2, "rule4": 0, "rule5": 0, "fallthrough": 2, "accepted": 2}
+        },
+        {
+          "id": "sim-01/exact-first/3",
+          "dport": 8000,
+          "before": {"input": 2, "rule4": 0, "rule5": 0, "fallthrough": 2, "accepted": 2},
+          "after": {"input": 3, "rule4": 0, "rule5": 1, "fallthrough": 2, "accepted": 2}
+        },
+        {
+          "id": "sim-01/exact-first/4",
+          "dport": 8001,
+          "before": {"input": 3, "rule4": 0, "rule5": 1, "fallthrough": 2, "accepted": 2},
+          "after": {"input": 4, "rule4": 1, "rule5": 1, "fallthrough": 2, "accepted": 3}
+        },
+        {
+          "id": "sim-01/exact-first/5",
+          "dport": 8002,
+          "before": {"input": 4, "rule4": 1, "rule5": 1, "fallthrough": 2, "accepted": 3},
+          "after": {"input": 5, "rule4": 1, "rule5": 2, "fallthrough": 2, "accepted": 3}
+        },
+        {
+          "id": "sim-01/exact-first/6",
+          "dport": 8003,
+          "before": {"input": 5, "rule4": 1, "rule5": 2, "fallthrough": 2, "accepted": 3},
+          "after": {"input": 6, "rule4": 1, "rule5": 2, "fallthrough": 3, "accepted": 4}
+        }
+      ]
+    },
+    {
+      "id": "set-first",
+      "rules_sha256": "6f2520a9a6545ec5c0ecd4cb04306c8c6009e427614260cbae39a11c2855c3f7",
+      "queries_sha256": "b68619621f872aba62f1af1bf5a1bee9f8f67ec69768eb91b2a06ff12af5c446",
+      "tool": "accept",
+      "load": "loaded",
+      "packets": [
+        {
+          "id": "sim-01/set-first/1",
+          "dport": 22,
+          "before": {"input": 0, "rule4": 0, "rule5": 0, "fallthrough": 0, "accepted": 0},
+          "after": {"input": 1, "rule4": 1, "rule5": 0, "fallthrough": 0, "accepted": 0}
+        },
+        {
+          "id": "sim-01/set-first/2",
+          "dport": 7999,
+          "before": {"input": 1, "rule4": 1, "rule5": 0, "fallthrough": 0, "accepted": 0},
+          "after": {"input": 2, "rule4": 1, "rule5": 0, "fallthrough": 1, "accepted": 1}
+        },
+        {
+          "id": "sim-01/set-first/3",
+          "dport": 8000,
+          "before": {"input": 2, "rule4": 1, "rule5": 0, "fallthrough": 1, "accepted": 1},
+          "after": {"input": 3, "rule4": 2, "rule5": 0, "fallthrough": 1, "accepted": 1}
+        },
+        {
+          "id": "sim-01/set-first/4",
+          "dport": 8001,
+          "before": {"input": 3, "rule4": 2, "rule5": 0, "fallthrough": 1, "accepted": 1},
+          "after": {"input": 4, "rule4": 3, "rule5": 0, "fallthrough": 1, "accepted": 1}
+        },
+        {
+          "id": "sim-01/set-first/5",
+          "dport": 8002,
+          "before": {"input": 4, "rule4": 3, "rule5": 0, "fallthrough": 1, "accepted": 1},
+          "after": {"input": 5, "rule4": 4, "rule5": 0, "fallthrough": 1, "accepted": 1}
+        },
+        {
+          "id": "sim-01/set-first/6",
+          "dport": 8003,
+          "before": {"input": 5, "rule4": 4, "rule5": 0, "fallthrough": 1, "accepted": 1},
+          "after": {"input": 6, "rule4": 4, "rule5": 0, "fallthrough": 2, "accepted": 2}
+        }
+      ]
+    },
+    {
+      "id": "set-exact-first",
+      "rules_sha256": "8c44ad55f1b0a82c893765091e98285df459e8c92db4dc0072afcc5cc7f035a7",
+      "queries_sha256": "b68619621f872aba62f1af1bf5a1bee9f8f67ec69768eb91b2a06ff12af5c446",
+      "tool": "accept",
+      "load": "loaded",
+      "packets": [
+        {
+          "id": "sim-01/set-exact-first/1",
+          "dport": 22,
+          "before": {"input": 0, "rule4": 0, "rule5": 0, "fallthrough": 0, "accepted": 0},
+          "after": {"input": 1, "rule4": 0, "rule5": 1, "fallthrough": 0, "accepted": 0}
+        },
+        {
+          "id": "sim-01/set-exact-first/2",
+          "dport": 7999,
+          "before": {"input": 1, "rule4": 0, "rule5": 1, "fallthrough": 0, "accepted": 0},
+          "after": {"input": 2, "rule4": 0, "rule5": 1, "fallthrough": 1, "accepted": 1}
+        },
+        {
+          "id": "sim-01/set-exact-first/3",
+          "dport": 8000,
+          "before": {"input": 2, "rule4": 0, "rule5": 1, "fallthrough": 1, "accepted": 1},
+          "after": {"input": 3, "rule4": 0, "rule5": 2, "fallthrough": 1, "accepted": 1}
+        },
+        {
+          "id": "sim-01/set-exact-first/4",
+          "dport": 8001,
+          "before": {"input": 3, "rule4": 0, "rule5": 2, "fallthrough": 1, "accepted": 1},
+          "after": {"input": 4, "rule4": 1, "rule5": 2, "fallthrough": 1, "accepted": 2}
+        },
+        {
+          "id": "sim-01/set-exact-first/5",
+          "dport": 8002,
+          "before": {"input": 4, "rule4": 1, "rule5": 2, "fallthrough": 1, "accepted": 2},
+          "after": {"input": 5, "rule4": 1, "rule5": 3, "fallthrough": 1, "accepted": 2}
+        },
+        {
+          "id": "sim-01/set-exact-first/6",
+          "dport": 8003,
+          "before": {"input": 5, "rule4": 1, "rule5": 3, "fallthrough": 1, "accepted": 2},
+          "after": {"input": 6, "rule4": 1, "rule5": 3, "fallthrough": 2, "accepted": 3}
+        }
+      ]
+    },
+    {
+      "id": "range-miss",
+      "rules_sha256": "64b887b35bfbc638eae5caf7d9654c60b4c59aa638b4c357848ec67e57e1eb7e",
+      "queries_sha256": "8ed1b69c1ab028d5af3fb0956a5274a5fcfe6fa25a19a8e904ba9659c3ebf262",
+      "tool": "accept",
+      "load": "loaded",
+      "packets": [
+        {
+          "id": "sim-01/range-miss/1",
+          "dport": 0,
+          "before": {"input": 0, "rule4": 0, "rule5": 0, "fallthrough": 0, "accepted": 0},
+          "after": {"input": 1, "rule4": 0, "rule5": 0, "fallthrough": 1, "accepted": 1}
+        },
+        {
+          "id": "sim-01/range-miss/2",
+          "dport": 1,
+          "before": {"input": 1, "rule4": 0, "rule5": 0, "fallthrough": 1, "accepted": 1},
+          "after": {"input": 2, "rule4": 0, "rule5": 0, "fallthrough": 2, "accepted": 2}
+        },
+        {
+          "id": "sim-01/range-miss/3",
+          "dport": 65534,
+          "before": {"input": 2, "rule4": 0, "rule5": 0, "fallthrough": 2, "accepted": 2},
+          "after": {"input": 3, "rule4": 0, "rule5": 0, "fallthrough": 3, "accepted": 3}
+        },
+        {
+          "id": "sim-01/range-miss/4",
+          "dport": 65535,
+          "before": {"input": 3, "rule4": 0, "rule5": 0, "fallthrough": 3, "accepted": 3},
+          "after": {"input": 4, "rule4": 0, "rule5": 0, "fallthrough": 4, "accepted": 4}
+        }
+      ]
+    },
+    {
+      "id": "set-miss",
+      "rules_sha256": "6f2520a9a6545ec5c0ecd4cb04306c8c6009e427614260cbae39a11c2855c3f7",
+      "queries_sha256": "8ed1b69c1ab028d5af3fb0956a5274a5fcfe6fa25a19a8e904ba9659c3ebf262",
+      "tool": "accept",
+      "load": "loaded",
+      "packets": [
+        {
+          "id": "sim-01/set-miss/1",
+          "dport": 0,
+          "before": {"input": 0, "rule4": 0, "rule5": 0, "fallthrough": 0, "accepted": 0},
+          "after": {"input": 1, "rule4": 0, "rule5": 0, "fallthrough": 1, "accepted": 1}
+        },
+        {
+          "id": "sim-01/set-miss/2",
+          "dport": 1,
+          "before": {"input": 1, "rule4": 0, "rule5": 0, "fallthrough": 1, "accepted": 1},
+          "after": {"input": 2, "rule4": 0, "rule5": 0, "fallthrough": 2, "accepted": 2}
+        },
+        {
+          "id": "sim-01/set-miss/3",
+          "dport": 65534,
+          "before": {"input": 2, "rule4": 0, "rule5": 0, "fallthrough": 2, "accepted": 2},
+          "after": {"input": 3, "rule4": 0, "rule5": 0, "fallthrough": 3, "accepted": 3}
+        },
+        {
+          "id": "sim-01/set-miss/4",
+          "dport": 65535,
+          "before": {"input": 3, "rule4": 0, "rule5": 0, "fallthrough": 3, "accepted": 3},
+          "after": {"input": 4, "rule4": 0, "rule5": 0, "fallthrough": 4, "accepted": 4}
+        }
+      ]
+    },
+    {
+      "id": "range-edges",
+      "rules_sha256": "3fb9f74f48a7022663bdf6bc47d1e696ff0e2760a70f68ee6f5d687f2b6f1734",
+      "queries_sha256": "8ed1b69c1ab028d5af3fb0956a5274a5fcfe6fa25a19a8e904ba9659c3ebf262",
+      "tool": "accept",
+      "load": "loaded",
+      "packets": [
+        {
+          "id": "sim-01/range-edges/1",
+          "dport": 0,
+          "before": {"input": 0, "rule4": 0, "rule5": 0, "fallthrough": 0, "accepted": 0},
+          "after": {"input": 1, "rule4": 1, "rule5": 0, "fallthrough": 0, "accepted": 0}
+        },
+        {
+          "id": "sim-01/range-edges/2",
+          "dport": 1,
+          "before": {"input": 1, "rule4": 1, "rule5": 0, "fallthrough": 0, "accepted": 0},
+          "after": {"input": 2, "rule4": 2, "rule5": 0, "fallthrough": 0, "accepted": 0}
+        },
+        {
+          "id": "sim-01/range-edges/3",
+          "dport": 65534,
+          "before": {"input": 2, "rule4": 2, "rule5": 0, "fallthrough": 0, "accepted": 0},
+          "after": {"input": 3, "rule4": 2, "rule5": 1, "fallthrough": 0, "accepted": 0}
+        },
+        {
+          "id": "sim-01/range-edges/4",
+          "dport": 65535,
+          "before": {"input": 3, "rule4": 2, "rule5": 1, "fallthrough": 0, "accepted": 0},
+          "after": {"input": 4, "rule4": 2, "rule5": 2, "fallthrough": 0, "accepted": 0}
+        }
+      ]
+    },
+    {
+      "id": "set-edges",
+      "rules_sha256": "1280b4a39d7b8254007d3cfa442d3be840c3660b04d60a651f05a65253048f1d",
+      "queries_sha256": "8ed1b69c1ab028d5af3fb0956a5274a5fcfe6fa25a19a8e904ba9659c3ebf262",
+      "tool": "accept",
+      "load": "loaded",
+      "packets": [
+        {
+          "id": "sim-01/set-edges/1",
+          "dport": 0,
+          "before": {"input": 0, "rule4": 0, "rule5": 0, "fallthrough": 0, "accepted": 0},
+          "after": {"input": 1, "rule4": 1, "rule5": 0, "fallthrough": 0, "accepted": 0}
+        },
+        {
+          "id": "sim-01/set-edges/2",
+          "dport": 1,
+          "before": {"input": 1, "rule4": 1, "rule5": 0, "fallthrough": 0, "accepted": 0},
+          "after": {"input": 2, "rule4": 1, "rule5": 0, "fallthrough": 1, "accepted": 1}
+        },
+        {
+          "id": "sim-01/set-edges/3",
+          "dport": 65534,
+          "before": {"input": 2, "rule4": 1, "rule5": 0, "fallthrough": 1, "accepted": 1},
+          "after": {"input": 3, "rule4": 2, "rule5": 0, "fallthrough": 1, "accepted": 1}
+        },
+        {
+          "id": "sim-01/set-edges/4",
+          "dport": 65535,
+          "before": {"input": 3, "rule4": 2, "rule5": 0, "fallthrough": 1, "accepted": 1},
+          "after": {"input": 4, "rule4": 3, "rule5": 0, "fallthrough": 1, "accepted": 1}
+        }
+      ]
+    },
+    {
+      "id": "range-overflow",
+      "rules_sha256": "768ca17c2fd12443a1a7bdf8c0422163bda300074ddfafeddef37414168d33a1",
+      "queries_sha256": "b68619621f872aba62f1af1bf5a1bee9f8f67ec69768eb91b2a06ff12af5c446",
+      "tool": "reject",
+      "load": "not_attempted",
+      "packets": []
+    },
+    {
+      "id": "range-reversed",
+      "rules_sha256": "9c05c18052f4d56ef4070f19c66964d35241bf9fff02f7bf5f1b69433816a5f2",
+      "queries_sha256": "b68619621f872aba62f1af1bf5a1bee9f8f67ec69768eb91b2a06ff12af5c446",
+      "tool": "reject",
+      "load": "not_attempted",
+      "packets": []
+    },
+    {
+      "id": "set-overflow",
+      "rules_sha256": "995d86c9b6594a02a3e37a69c1acfecf1b2ffeb4afda0f22892ddd692715b8b0",
+      "queries_sha256": "b68619621f872aba62f1af1bf5a1bee9f8f67ec69768eb91b2a06ff12af5c446",
+      "tool": "reject",
+      "load": "not_attempted",
+      "packets": []
+    },
+    {
+      "id": "set-open",
+      "rules_sha256": "093527c4bd4195f006189b468e7933aa49c8f4c3e7d32cb77307177c100b3570",
+      "queries_sha256": "b68619621f872aba62f1af1bf5a1bee9f8f67ec69768eb91b2a06ff12af5c446",
+      "tool": "reject",
+      "load": "not_attempted",
+      "packets": []
+    },
+    {
+      "id": "query-negative",
+      "rules_sha256": "64b887b35bfbc638eae5caf7d9654c60b4c59aa638b4c357848ec67e57e1eb7e",
+      "queries_sha256": "ea1db6aed59844332e94078b3f9a5eab695ba5048fb15b35c0261aa0f95d7a5d",
+      "tool": "accept",
+      "load": "not_attempted",
+      "packets": []
+    },
+    {
+      "id": "query-overflow",
+      "rules_sha256": "6f2520a9a6545ec5c0ecd4cb04306c8c6009e427614260cbae39a11c2855c3f7",
+      "queries_sha256": "a209895dc0be4957999b520ef77358f3594fc154ebe81974dd2f8dd7cc19e6cf",
+      "tool": "accept",
+      "load": "not_attempted",
+      "packets": []
+    },
+    {
+      "id": "query-missing",
+      "rules_sha256": "8c44ad55f1b0a82c893765091e98285df459e8c92db4dc0072afcc5cc7f035a7",
+      "queries_sha256": "a3874014059f0b14c0308113847e09fd669f8a92448af8ce071080727c856c1d",
+      "tool": "accept",
+      "load": "not_attempted",
+      "packets": []
+    }
+  ]
+}

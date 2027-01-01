@@ -12,7 +12,11 @@
 
 ## 本地交接
 
-**2027-01-01（UTC） · 第三轮源码复审。** `checkpoint-2027-01-01-r3` 包含 M3.4、M4.1、M4.2 及同行语句超限列号修复。先看[集合交接](docs/port-sets.md)和[开发日志末尾](docs/development-log.md)。第四轮 M4.3 独立准备固定 Linux 对照清单与离线核验，保留 M2.4 清单及历史证据。没有授权新增真实发包或改变测试机。
+**2027-01-01（UTC） · 第四轮 M4.3 复审。** 从 `checkpoint-2027-01-01-r4` 接手。先读[手算、计数判据和接入清单](docs/m43.md)、[开发日志末尾](docs/development-log.md)及[第五轮路线图](ROADMAP.md)。M4.4 先在独立 MoonBit 消费端做两组固定单链的全目的端口比较，核对 8001 改判和仅命中位置变化的区间。保留原构建、[固定清单](fixtures/m43/manifest.json)和历史证据。第五轮只做本地开发，不推送、发布、运行实机规则工具或发包。
+
+在新源码副本中复测，排除旧 `_build/`、`.mooncakes/` 和自动生成文件。先执行 `python -B scripts/check_m43.py`，再显式加一次 `--simulation fixtures/m43/simulation.json`。运行 `python -B scripts/test_check_m43.py` 核对 16 项，另用 `python -B scripts/test_check_linux.py` 核对原 28 项。两端 release 构建后执行 `python -B scripts/crosscheck_m43.py`，每个入口应核对 40 项与 7 批错误。不得把预期、模拟或 M2.4 历史工具诊断计入 M4.3 实测。
+
+清单固定第三轮模型文件及命令行源码的摘要。修改模型时另存可复现基线、人工复核预期后再建立新版本。遇到缺测要保留所有可能的累计值，不可清零重计或补为 DROP。下一步是评审隔离环境、计数点、来源校验和独立实测格式，需另行授权才可运行。
 
 基线 [93f2d96](https://github.com/Dieci-Faust/Moon-Nftcheck/tree/93f2d96a88e1390951c3a6df82bae71cd0a964b3) 已发布 0.1.0。[M3.4](docs/consumer.md) 用 `python -B scripts/check_registry.py` 在独立临时模块复测旧包。Playgrounds 的历史联调直接引入两个包，不能用来证明当前源码已发布。本地 M4.1、M4.2 沿用版本号，未发布。`moon test candidate_test.mbt --target wasm --deny-warn` 和 JS 对同文输入验证源码候选。普通 CI 不要求旧包缓存，仅手动工作流额外跑注册表对照。不改主仓或消费仓。
 
@@ -27,6 +31,7 @@
 | `model.mbt`、`parser.mbt`、`keywords.mbt` | 诊断、基础链、全局保留词、带行列的规则和端口索引 |
 | `port_set.mbt`、`port_set_test.mbt`、`port_set_wbtest.mbt` | 匿名集合的有界读取、交叠检查、成员二分、手算及候选扣费 |
 | `scripts/crosscheck_sets.py` | 两端构建后运行 `python -B scripts/crosscheck_sets.py`。按原文线性查找并在临时源码中逐包核对费用，不向 CLI 增加调试字段 |
+| `fixtures/m43/`、`scripts/check_m43.py`、`scripts/test_check_m43.py`、`scripts/crosscheck_m43.py` | M4.3 独立手算清单、模拟正负例、离线核验与两个入口的模型回放。无调用系统规则工具的入口 |
 | `multichain.mbt`、`multichain_test.mbt`、`tied_test.mbt` | 多链解析和求值通过显式新入口。运行 `python -B scripts/crosscheck_multichain.py` 逐字段核对 JSON 与独立预期 |
 | `queries.mbt`、`reference.mbt` | 按语句顺序合并候选规则，iptables 全表预检和可选 INPUT 追踪 |
 | `cmd/main/` | 参数、严格 UTF-8 输入、输出和退出码 |

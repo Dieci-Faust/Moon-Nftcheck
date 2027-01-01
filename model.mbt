@@ -66,6 +66,7 @@ pub struct Finding {
 priv struct NftRule {
   order : Int32
   space : @fw.MatchSpace
+  members : Array[@fw.PortRange]?
   decision : Decision
 }
 
@@ -76,6 +77,7 @@ pub struct Chain {
   name : String
   priority : Int32
   policy : Decision
-  priv any_port : Array[NftRule]
+  // One entry per set, unrestricted or non-singleton rule.
+  priv general : Array[NftRule]
   priv by_port : Map[Int32, Array[NftRule]]
 }

@@ -10,11 +10,23 @@
 - 先验证整个候选文本，再求值。未知条件不能跳过，信息不足不能归入 DROP。不得根据一次 accept 推断多链的最终裁决。同级组内名称排序只供展示。新增可修改包或状态的规则前，重新审查同级成员独立性。两侧行号分别引用。
 - 先写预期、边界和反例。重要阶段在提交前安排未参与实现的子智能体独立审核，记录复现、处理结论和复测结果。
 
+## 本地交接
+
+**2027-01-01（UTC） · 第三轮源码复审。** `checkpoint-2027-01-01-r3` 包含 M3.4、M4.1、M4.2 及同行语句超限列号修复。先看[集合交接](docs/port-sets.md)和[开发日志末尾](docs/development-log.md)。第四轮 M4.3 独立准备固定 Linux 对照清单与离线核验，保留 M2.4 清单及历史证据。没有授权新增真实发包或改变测试机。
+
+基线 [93f2d96](https://github.com/Dieci-Faust/Moon-Nftcheck/tree/93f2d96a88e1390951c3a6df82bae71cd0a964b3) 已发布 0.1.0。[M3.4](docs/consumer.md) 用 `python -B scripts/check_registry.py` 在独立临时模块复测旧包。Playgrounds 的历史联调直接引入两个包，不能用来证明当前源码已发布。本地 M4.1、M4.2 沿用版本号，未发布。`moon test candidate_test.mbt --target wasm --deny-warn` 和 JS 对同文输入验证源码候选。普通 CI 不要求旧包缓存，仅手动工作流额外跑注册表对照。不改主仓或消费仓。
+
+先读[区间手算和反例](docs/port-ranges.md)。单值和等端点共用端口索引，其余规则按语句顺序进入公共列表。不可按端口展开或跳过失配候选的计费。复查 `port_range_test.mbt` 与 `port_range_wbtest.mbt`，构建两端 release 后执行 `python -B scripts/crosscheck_ranges.py`、压力、变异及 README 所列旧版回归。新增脚本仅调用本地程序和公开注册表依赖。
+
+阅读[集合语义与交接](docs/port-sets.md)后再扩展解析器。集合内保留词界，复核缺逗号、缺括号、注释及同行后续规则的物理位置。每条集合规则只存一次，含单成员的集合也进入公共列表。保持单集合和全文限额，禁止按跨度展开。不要直接改动历史 `fixtures/official.json` 中的 `nft-set` 记录，当前预期在 `official_test.mbt` 独立验证。
+
 ## 文件与验证
 
 | 文件 | 责任 |
 | --- | --- |
 | `model.mbt`、`parser.mbt`、`keywords.mbt` | 诊断、基础链、全局保留词、带行列的规则和端口索引 |
+| `port_set.mbt`、`port_set_test.mbt`、`port_set_wbtest.mbt` | 匿名集合的有界读取、交叠检查、成员二分、手算及候选扣费 |
+| `scripts/crosscheck_sets.py` | 两端构建后运行 `python -B scripts/crosscheck_sets.py`。按原文线性查找并在临时源码中逐包核对费用，不向 CLI 增加调试字段 |
 | `multichain.mbt`、`multichain_test.mbt`、`tied_test.mbt` | 多链解析和求值通过显式新入口。运行 `python -B scripts/crosscheck_multichain.py` 逐字段核对 JSON 与独立预期 |
 | `queries.mbt`、`reference.mbt` | 按语句顺序合并候选规则，iptables 全表预检和可选 INPUT 追踪 |
 | `cmd/main/` | 参数、严格 UTF-8 输入、输出和退出码 |
@@ -28,7 +40,7 @@
 | `properties_test.mbt`、`scripts/mutations.py` | [变形与变异](docs/differential.md)。运行 `python scripts/mutations.py`。重构后检查变异片段与预先指定的断言，编译失败不能当作检出 |
 | `official_test.mbt`、`fixtures/official.json` | MoonBit 独立判断模型结果。用 `python -B scripts/test_check_linux.py` 离线复核存档和失败路径。改样本时先人工复核输入、工具预期及模型预期，再更新摘要和实测记录 |
 | `probe/` | 独立模块，验证注册表调用。根目录测试不会替它运行 |
-| `pkg.generated.mbti` | 用 `moon info` 更新并审阅差异。不要手改生成文件 |
+| `pkg.generated.mbti` | 用 `moon info --target 'wasm,js'` 更新并审阅差异。不要手改生成文件 |
 
 在根目录和 probe 目录分别执行 `moon tree --json`，确认来源为 registry、版本为 0.3.0。按 README 运行两端检查和测试，以及 release 产物的四包回放，逐行比对 `fixtures/expected.txt`。原始输入修改后同步审查手写预期，不要用当前实现直接重写预期。
 

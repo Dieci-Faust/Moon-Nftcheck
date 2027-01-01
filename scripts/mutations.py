@@ -13,7 +13,7 @@ BUILD = ROOT / "_build"
 # File, unique original fragment, replacement, test name prefix. Keep test
 # selection explicit: an unrelated failure is not evidence of detection.
 EDITS = [
-    ("parser", "rule_of(s, i)", "rule_of(s, s.line)", "same-line wildcard priority"),
+    ("parser", "rule_of(s, i, remaining)", "rule_of(s, s.line, remaining)", "same-line wildcard priority"),
     ("parser", "show_column: s.shared", "show_column: false", "same-line hits carry"),
     ("parser", 'kind != "filter" || hook', 'kind != "filter" && hook',
      "unknown chain declarations"),
@@ -49,6 +49,22 @@ EDITS = [
      "tied allows continue"),
     ("multichain", "a.table.lexical_compare(b.table)", "a.table.compare(b.table)",
      "tied display order preserves"),
+    ("parser", "@fw.PortRange::new(low, high)",
+     "@fw.PortRange::new(low, if high > low { high - 1 } else { high })", "closed range swap"),
+    ("parser", "dst_port.start == dst_port.end", "dst_port.start <= dst_port.end",
+     "closed range index"),
+    ("parser", "if nondecimal_literal(value) {", "if value.is_empty() && nondecimal_literal(value) {",
+     "closed range diagnostics"),
+    ("port_set", "ranges[mid].end < port", "ranges[mid].end <= port",
+     "anonymous set membership"),
+    ("port_set", "ranges[lo].contains_port(port)", "ranges[lo].end >= port",
+     "anonymous set swap"),
+    ("port_set", "ranges[i - 1].overlaps(ranges[i])", "ranges[i - 1].end > ranges[i].start",
+     "anonymous set unsupported"),
+    ("queries", "member_matches(ranges, self.dport)", "member_matches(ranges, self.sport)",
+     "anonymous set same-line"),
+    ("parser", "remaining -= members.length()", "remaining -= members.length() - 1",
+     "set resource limits"),
 ]
 
 
@@ -113,7 +129,7 @@ def main():
                 shutil.copyfile(path, folder / path.name)
         shutil.copytree(ROOT / "fixtures", folder / "fixtures")
         names = [
-            name for test in folder.glob("*_test.mbt")
+            name for test in folder.glob("*test.mbt")
             for name in re.findall(r'^test "([^"]+)"', test.read_text(encoding="utf-8"), re.M)
         ]
         for target in ("wasm", "js"):

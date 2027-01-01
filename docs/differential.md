@@ -20,6 +20,16 @@
 
 新增预检依据同一归档的 `iptables/xshared.c` 第 1044–1065、1380–1393 行、`include/linux/netfilter/x_tables.h` 第 7 行、`extensions/libxt_multiport.c` 第 103–138 行。链名上限 28 个 UTF-8 字节，接口名含末尾通配符最多 15 字节。已知目标扩展与用户链重名时不猜测环境。用发布包公开词法接口检查 multiport 的模块和闭区间，区分单端口范围。未模拟每种扩展的完整语法，也未运行真实流量。
 
+## M4.1 · 目的端口闭区间
+
+[区间差分](../scripts/crosscheck_ranges.py)按[手算预期](port-ranges.md)比对两份规则各五个查询，核对默认文本与多链 JSON。另用种子 401 生成 16 份合成策略、280 条查询。Python 使用 ipaddress 与两次大小比较逐条扫描，不使用生产端的索引或 PortRange。生成器覆盖 0、65535、来源网络内外、重复包、同行换序、区间交叠、通配和同级链。完整路径沿用 M3 已经用小规模全排列核对的必经成员模型。
+
+## M4.2 · 匿名端口集合
+
+[集合对照](../scripts/crosscheck_sets.py)逐条线性扫描并用原始顺序的整数和端点判断成员资格，不调用生产索引或排序成员。按[手算](port-sets.md)核对两份样例各六条查询，另用种子 402 生成 16 份策略，每份 43 包。两端 release CLI 各比对 700 条完整 JSON 路径，手算样例另核对默认文本。组合包含同级、异级、源前缀、同行换序、相邻项与空隙。
+
+计费预期跳过不相关的单值桶，其他每个被访问的规则算一次。16 份生成策略合计 2,475 次，12 条手算各一次。在临时源码副本写入 18 组白盒测试，逐查询量取 `PriorityGroup::resolve` 前后预算差，不改公开接口或 CLI。另用两条同级链各 2,048 条集合规则，一条链端口失配、另一条来源失配。2,048 包耗尽预算后再给较早组一个只需检查一次的包，release CLI 须退出 2 且标准输出为空。脚本依赖本机 MoonBit、Node 和已有根包依赖，不要求消费仓或旧版 Nftcheck。
+
 ## MoonBit 变形测试
 
 [四组变形预期](../properties_test.mbt)检查拆分前缀、调换互斥与重叠规则、改变未使用字段、失败批次后复用链。等价动作仍需核对命中位置随原文移动。两个独立对照是[查询字段验证](../queries_test.mbt)和[对照中明确使用目的地址与源端口](../reference_test.mbt)。后一项一次只改变一个字段，nft 结果不变，iptables 侧分别回到默认策略。
@@ -35,8 +45,10 @@
 | 13–14 | 向对照传递错误的目的地址、源端口 |
 | 15–20 | 漏查环或无效跳转、误判畸形 COMMIT、混淆 REJECT 与 DROP、误用接口方向、误分类接口信息不足 |
 | 21–25 | 有符号优先级减法溢出、多拒绝时错误标记必经、漏掉多拒绝终止、覆盖先前的未知顺序、按长度排列同级表名 |
+| 26–28 | 漏掉区间右端点、将宽区间当成单值建索引、把八进制端点误归入输入错误 |
+| 29–33 | 二分跳过上端点、把空隙当命中、放过重叠端点、误查源端口、全文成员少计一项 |
 
-这 25 处是选定的错误模式，不能用检出数推断全部缺陷的覆盖率。变异测试不改工作区生产文件。
+这 33 处是选定的错误模式，不能用检出数推断全部缺陷的覆盖率。变异测试不改工作区生产文件。
 
 ## 复测
 
@@ -49,5 +61,7 @@ python scripts/crosscheck.py
 python -B scripts/crosscheck_iptables.py
 python -B scripts/multichain_model.py
 python -B scripts/crosscheck_multichain.py
-python scripts/mutations.py
+python -B scripts/crosscheck_ranges.py
+python -B scripts/crosscheck_sets.py
+python -B scripts/mutations.py
 ```

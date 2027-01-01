@@ -13,10 +13,10 @@
 | iptables-restore 检查通过 | 2 | 1 | 1 | 1 | 5 |
 | iptables-restore 拒绝 | 0 | 1 | 0 | 1 | 2 |
 
-最重要的差异如下。
+表格及下列对照保留 M2.4 当时的模型结果。`nft-set` 的 `{ 443, 8443 }` 当时为 `unsupported nft:4`，本地 M4.2 已能给出四项裁决。[当前模型测试](../official_test.mbt)独立断言该变化，未改动存档或重新运行外部工具。
 
 - `nft-last-never` 和 `nft-last-used` 在第 2 行收到意外词法记号诊断。原检查器会给出裁决，现报 `invalid nft:2`。表名 last、链名 last、never、used 单独使用以及表 last 配链 Never 均通过。可对照[词法依据](compatibility.md)。
-- 在 ip/input 上，`srcnat` 通过，`dstnat` 报优先级表达式无效。MoonBit 对前者明确未支持，对后者报输入错误。工具也接受省略 policy、连接状态、集合、偏移、前导零端口和前缀。离线模型均停止。仅凭检查通过无法得知工具实际使用的端口或前缀值。
+- 在 ip/input 上，`srcnat` 通过，`dstnat` 报优先级表达式无效。MoonBit 对前者明确未支持，对后者报输入错误。工具也接受省略 policy、连接状态、集合、偏移、前导零端口和前缀。当时的离线模型均停止。仅凭检查通过无法得知工具实际使用的端口或前缀值。
 - `ipt-unknown` 把原第 7 行跳转目标改成未声明的 ABSENT。工具返回 0，MoonBit 仍按全表拓扑诊断 FW005 停止。测试模式不能取代跳转校验。作为实现参考，iptables 1.8.13 的 `iptables/xtables-restore.c` 第 92–107 行测试分支调用 abort，`iptables/nft.c` 第 3687 行起可见相应路径。不同版本或 legacy 后端可能得到不同结果。
 - `ipt-out` 工具在 INPUT 使用输出接口时报错并退出 2。缺 COMMIT 时退出 1，模型报告信息不足。指定输入接口 lab9 可以通过工具检查，但第二项查询缺少接口上下文，模型整批停止。通配输入接口为正对照。REJECT 同样能通过工具检查，模型不将其简化为 DROP。
 

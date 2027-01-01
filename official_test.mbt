@@ -90,12 +90,15 @@ test "shared official tool inputs have independent model results and locations" 
       _ => fail("unknown tool expectation in \{item.id}")
     }
     let actual = item.outcome()
-    assert_eq(
-      actual,
-      item.model,
-      msg="\{item.id} expected \{item.model}, got \{actual}",
-    )
+    // Keep the signed-off M2.4 archive immutable. M4.2 now models this input.
+    if item.id == "nft-set" {
+      assert_eq((item.new, item.model), ("{ 443, 8443 }", "unsupported nft:4"))
+      assert_eq(actual, "ok", msg=item.id)
+    } else {
+      assert_eq(actual, item.model, msg=item.id)
+    }
   }
+  assert_true(seen.contains("nft-set"))
   for target in ["nft", "iptables"] {
     for kind in ["baseline", "accept", "reject"] {
       assert_true(controls.contains((target, kind)), msg="\{target} \{kind}")

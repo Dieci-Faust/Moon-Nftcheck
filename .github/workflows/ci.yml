@@ -46,6 +46,9 @@ jobs:
               if (deps.length !== 1 || deps[0].source.kind !== "registry" ||
                   deps[0].version !== "0.3.0") process.exit(1)'
           done
+      - name: Verify published 0.1.0 separately from the local candidate
+        if: github.event_name == 'workflow_dispatch'
+        run: python -B scripts/check_registry.py
       - name: Run the independent dependency probe
         working-directory: probe
         run: |
@@ -81,6 +84,10 @@ jobs:
                       raise SystemExit(f"Stale test fixture in package: {path}")
               for path in ("LICENSE", "docs/licenses/Moon-Fwcheck-LICENSE.txt"):
                   package.getinfo(path)
+              for name in ("set-first.nft", "set-exact-first.nft", "set-packets.json"):
+                  path = Path("fixtures") / name
+                  if package.read(path.as_posix()) != path.read_bytes():
+                      raise SystemExit(f"Missing or stale set example: {path}")
               if any(p.startswith(("probe/", "_build/", ".mooncakes/")) for p in package.namelist()):
                   raise SystemExit("Unexpected module or cache in package")
           PY
@@ -94,6 +101,10 @@ jobs:
         run: python -B scripts/multichain_model.py
       - name: Compare CLI multichain paths and evidence
         run: python -B scripts/crosscheck_multichain.py
+      - name: Cross-check closed TCP destination ranges and first-match evidence
+        run: python -B scripts/crosscheck_ranges.py
+      - name: Cross-check anonymous TCP sets, evidence and rule checks
+        run: python -B scripts/crosscheck_sets.py
       - name: Verify targeted MoonBit test failures on isolated source copies
         run: python scripts/mutations.py
       - name: Verify archived Linux evidence and guard behavior offline

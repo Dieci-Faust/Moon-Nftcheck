@@ -89,7 +89,9 @@ test "an unconditional verdict cannot hide an unsupported or invalid later rule"
   for verdict in ["accept", "drop"] {
     let text = sample_nft.replace(old="tcp dport 443 accept", new=verdict)
     for
-      rule in ["ip daddr 198.51.100.0/24 accept", "tcp dport { 22, 443 } drop"] {
+      rule in [
+        "ip daddr 198.51.100.0/24 accept", "tcp dport { 22, 443 } counter drop",
+      ] {
       let input = text.replace(old="tcp dport 6379 drop", new=rule)
       assert_true(nft_issue(input) is Unsupported("nft:5", _))
     }

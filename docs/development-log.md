@@ -143,3 +143,89 @@ Windows 本地从干净副本重放 CI 命令。Wasm 和 JS 各通过 102 项 Mo
 统一模块与 README 的中文简介，补充下游安装和根包导入示例。首次 `moon publish --dry-run` 在解压后检查失败。打包默认沿用 Git 忽略规则，遗漏了四个自动生成的测试样例，导致测试源码中 157 处引用无法解析。改用 `.moonignore` 单独选择发布内容，保留全部测试、样例与两份许可证，排除独立的 `probe/` 和缓存。CI 用 `moon package` 检查归档，不上传。
 
 修复后本机注册表预检通过，解压后的 Wasm 和 JS 各通过 102 项测试。两位审阅者独立核对归档与安装说明。Windows 干净副本复跑含打包检查的 CI 命令通过。实际发布后须从仓库外新建模块，只直接添加 `Dieci-Faust/moon_nftcheck@0.1.0`，检查两项依赖均来自注册表，并在 Wasm 和 JS 复测不同优先级与同级路径。
+
+## 2027-01-01（UTC）· Codex · M3.4 已发布包与消费端核验
+
+补记 2026-12-27 的发布结果。基线 93f2d96 已公开发布 Mooncakes 0.1.0，MIT。发布时仓外安装核对了两个 registry 包、双端路径和 61 个文件。Playgrounds 的 7aa8bc9 直接依赖两个包，三份规则各四条查询。其三平台 23 个作业、桥接每端 9 项测试和联合回放均为历史记录，见[证据与链接](consumer.md)。
+
+本轮在 Windows 执行 `python -B scripts/check_registry.py`，用全新临时模块只直接添加 Nftcheck 0.1.0，从注册表缓存解析唯一的 Fwcheck 0.3.0。Wasm、JS 各通过 1 项，含异级先允许后拒绝、同级唯一拒绝与多个可能拒绝。审查后要求脚本同时核验依赖关系及实际运行的测试数，防止未发现测试时误报。未在消费仓做改动或运行桥接。另以重复模块、本地替代、两项直接依赖和版本不符四种合成依赖树复核，均被拒绝。
+
+## 2027-01-01（UTC）· Codex · M4.1 单个 TCP 目的端口闭区间
+
+先在[路线图](../ROADMAP.md)及[验收表](port-ranges.md)固定语法、两端包含、错误分类、换序预期与预算。核对 nftables 1.1.3 固定源码摘要与 Linux v6.12 的公开区间比较代码。旧实现上 5 组新增 MoonBit 黑盒测试在两端各失败 5 项。改用公开根包的 PortRange::new 处理单值与区间，通过 MatchSpace 检查全部条件。等端点走原单值桶，宽区间与不限端口规则按语句顺序归并。旧负例 440-450 转入重叠区间正例，多段范围仍须停止。原文 L4 的两条不同规则在换序前后对 8001 分别给出 DROP 和 ACCEPT，8000、8002 只移动命中行。
+
+三位子智能体交叉复核。优化者提供独立线性模型并核对索引、预算和变异点。验证者先写手算黑盒断言，再独立复核线性模型的生成和位置。审查者核对源码、诊断和接口，建议补等端点预算反例和下游零测试保护，已处理。新增白盒测试验证实际存储条数与扣费，按 rc3 的严格警告改用 Map::length。独立对照与双端测试通过。
+
+在本仓 `_build/m41-20270101-93f2d96/` 的隔离源码副本运行，保留旧 release 和发布包。Windows，MoonBit 0.1.20261218、moonc v1.0.0-rc3、Node 26.13.0、Python 3.12.6。根和 probe 分别核对唯一 registry Fwcheck 0.3.0。Wasm、JS 每端严格检查、probe 1 项、根模块 108 项、release 构建和四包文本回放均通过。格式检查通过，`moon info` 生成的两份签名只差首行生成器注释。Native 仅静态检查。
+
+- 每端核对区间手算 2 份共 10 项，另 16 份生成策略共 280 项完整路径。原单链 211 份共 13,058 项和 4 个文件检查、iptables 76 份共 3,788 项和 5 个错误批次、多链 98 份共 1,782 项全部通过。
+- 压力脚本两类原负载和 37 项边界均通过。宽区间 4,096 × 2,048 次失配恰好达到上限，下一次检查触发整批停止，单链和同级链超额均无部分输出。等端点 4,096 条对 2,049 个不相关查询仍取策略。28 处变异在两端均被指定断言检出，恢复后各 108 项通过。另有 5 项离线存档检查。
+- 初次在被父仓忽略的目录直接打包得到空归档。仅在隔离副本初始化独立 Git 根目录，未暂存或提交，再用 `moon package` 本地核对 71 个文件，含四份生成数据、两份许可与新样例。解压复测每端 108 项通过。原 0.1.0 发布包 SHA-256 保持 `8427d27297b7c5449b0ce89a9c2d42db2bef7ca05259ea360c736a0993af3307`。
+
+复跑时用干净源码副本，在根目录执行下列命令。每端分别令 TARGET 为 wasm、js，按 [README](../README.md) 逐行核对 `fixtures/expected.txt`。保留旧产物时也在独立副本中打包。
+
+```sh
+moon tree --json
+moon -C probe tree --json
+moon fmt --check
+for TARGET in wasm js; do
+  moon -C probe check --target "$TARGET" --deny-warn
+  moon -C probe test --target "$TARGET" --deny-warn
+  moon check --target "$TARGET" --deny-warn
+  moon test --target "$TARGET" --deny-warn
+  moon build --target "$TARGET" --release --deny-warn
+  moon run cmd/main --target "$TARGET" --release -- fixtures/input.nft fixtures/packets.json fixtures/after.v4
+done
+moon check --target native --deny-warn
+moon info --target wasm,js
+python -B scripts/check_registry.py
+python -B scripts/crosscheck_ranges.py
+python -B scripts/crosscheck.py
+python -B scripts/crosscheck_iptables.py
+python -B scripts/multichain_model.py
+python -B scripts/crosscheck_multichain.py
+python -B scripts/stress.py
+python -B scripts/mutations.py
+python -B scripts/test_check_linux.py
+moon package
+```
+
+M4.1 仅为本地源码，未改版本、未发布或触发远端 CI。没有执行系统规则工具、内核或真实流量测试。集合、ip6/inet、跳转和状态仍在范围外。
+
+## 2027-01-01（UTC）· Codex · M4.1 检查补齐与 M4.2 匿名 TCP 目的端口集合
+
+以 93f2d96 及未提交的 M3.4、M4.1 成果为起点。先读第三轮路线图与本仓交接材料，核对本地 nftables 1.1.3 固定归档，先更新[路线图](../ROADMAP.md)及[语义表、手算、反例和资源边界](port-sets.md)。仅在本仓工作，使用新隔离副本 `_build/m42-20270101-93f2d96/` 构建，保留旧产物。
+
+**M4.1 复核**。两条同级链各 2,048 条宽区间 × 2,048 包，恰好 8,388,608 次检查。两端逐包核对两个必经策略命中 L3:40、L2054:40 及同级顺序未知，额外一包整批退出 2 且无输出。仓外临时模块使用本机缓存，仅直接添加 registry Nftcheck 0.1.0，唯一传递依赖为 registry Fwcheck 0.3.0。Wasm、JS 各 2 项通过。旧包对 `440-450`、纯数值集合和混合集合在两个入口均返回 Unsupported。同版号源码候选对相同文本给出手算结果。[隔离脚本](../scripts/check_registry.py)仅加入手动工作流分支，常规测试不需要旧版缓存。
+
+**实施与复审**。新增七组集合测试在实现前于 Wasm 失败六项，未支持语法组通过。通过 MoonBit 有界读取集合、保持物理坐标，复用 Fwcheck 根包 PortRange 和 MatchSpace。成员排序检重，二分判定，每条集合只进入一次公共列表。单集合最多 1,024 项及 16,384 UTF-16 码元，全文共 16,384 项。相邻允许，重复或重叠未支持，不展开区间。交换两条规则后仅 8001 从 DROP 转为 ACCEPT。历史 `nft-set` 清单不变，现行测试单独断言同一输入的四包结果。
+
+三名子智能体交叉复核。优化者编写手算和诊断测试，复查线性模型、压力和计费。验证者提供线性解释器，复查样例、版本隔离与存档。审查者核对固定文法、实现与修复。本人集成并补充逐包费用、临界值和变异检查，修正缺分隔符、未闭合集合遇到下条规则和带空格映射三类诊断。补入纯单值集合的旧包反例、历史样本缺项保护及针对跨行缺逗号的回归。二次只读审查未发现阻断项。
+
+**本地实测**。Windows、MoonBit 0.1.20261218、moonc v1.0.0-rc3、Node 26.13.0。根和 probe 均解析到唯一的 registry Fwcheck 0.3.0。Wasm 和 JS 每端严格检查、根模块 119 项、probe 1 项、release 构建、四包逐行比对及区间和集合换序回放均通过。候选隔离 1 项和集合专项 10 项计入 119 项。格式通过，`moon info` 两份签名仅生成器首行注释变化。Native 仅静态检查。
+
+- 每端核对集合 12 条手算及 16 份策略的 688 条生成路径。临时副本的 18 组白盒逐包比较 700 条费用，手算 12 次，生成 2,475 次。正式 CLI 同级集合恰好用完预算时成功，再加一项恰超一次检查，退出 2 且无部分输出。
+- 区间 10 条手算及 280 条生成路径，单链 13,058 项和 4 项文件检查，iptables 3,788 项和 5 个错误批次，多链 1,782 项含 727 项非唯一顺序，两端均通过。压力覆盖单集合项数、长度、全文及跨链上限、宽集合预算和末条错误。33 处变异均触发指定断言，恢复后各 119 项通过。历史 Linux 证据离线检查 5 项通过。
+- 在新隔离副本内初始化空 Git 根以隔离父目录忽略规则，未暂存或提交。本地 `moon package` 核对 80 个文件，含三份新样例、四份生成数据和两份许可证，排除 probe 及缓存。解压后各端 119 项通过。原 0.1.0 发布包 SHA-256 仍为 `8427d27297b7c5449b0ce89a9c2d42db2bef7ca05259ea360c736a0993af3307`。
+
+复跑使用本节前一条 M4.1 的完整命令清单，另按[集合交接](port-sets.md)执行以下检查。为保留既有产物，在单独源码副本中构建和打包。PowerShell 中为 `moon info --target 'wasm,js'` 的目标加引号。
+
+```sh
+python -B scripts/check_registry.py
+for TARGET in wasm js; do
+  moon test candidate_test.mbt --target "$TARGET" --deny-warn
+  moon test port_set_test.mbt port_set_wbtest.mbt --target "$TARGET" --deny-warn
+  moon build --target "$TARGET" --release --deny-warn
+done
+python -B scripts/crosscheck_sets.py
+python -B scripts/stress.py
+python -B scripts/mutations.py
+python -B scripts/test_check_linux.py
+moon package
+```
+
+本轮未改版本、未发布或操作远端，未验证 Linux/macOS 运行或远端 CI，未调用主机规则工具、内核或真实流量。命名集合、ip6/inet、跳转及状态仍待单独评审。
+
+## 2027-01-01（UTC） · Codex · 四仓检查点复审
+
+我安排两位审查者核对集合解析、端口边界、资源上限和旧包。独立检查覆盖 65,536 个端口、3,888 组文法变化、双端 700 项集合及 290 项区间查询。发现同一行第二条语句超过 32 词会丢失起始列，修复前新增回归两端均失败。改用语句位置后，双入口保留 `nft:4:17`，完整临时副本 Wasm 和 JS 各 120 项通过。检查点包含 19 份新增文件，保留 0.1.0 旧包及原 28 项工具记录。第四轮先做 M4.3 离线核验，未启动真实发包或发布。

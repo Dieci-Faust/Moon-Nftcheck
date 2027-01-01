@@ -100,10 +100,10 @@ test "unsupported syntax cannot be silently skipped" {
       ("tcp dport 443", "ct state new"),
       ("443 accept", "443 counter accept"),
       ("6379 drop", "6379 jump next"),
-      ("443", "{ 80, 443 }"),
+      ("443", "{ 80, https }"),
       ("443", "https"),
       ("443", "@web"),
-      ("443", "440-450"),
+      ("443", "440-450,500-510"),
     ] {
     let (old, new) = pair
     let err = @test.expect_error(() => {

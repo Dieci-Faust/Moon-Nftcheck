@@ -6,6 +6,15 @@ const MAX_TEXT_UNITS = 2_097_152
 const MAX_STATEMENTS = 16_384
 
 ///|
+const MAX_SET_UNITS = 16_384
+
+///|
+const MAX_SET_MEMBERS = 1024
+
+///|
+const MAX_TOTAL_MEMBERS = 16_384
+
+///|
 const MAX_QUERIES = 8192
 
 ///|

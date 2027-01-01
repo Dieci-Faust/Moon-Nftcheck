@@ -25,6 +25,8 @@ import {
 
 将规则和查询的文本内容传给 `@nft.parse_nft(rules).evaluate(packets)`。多链输入使用 `@nft.parse_ruleset(rules).evaluate(packets)`。完整签名见[公共接口](pkg.generated.mbti)。
 
+注册表中的 **0.1.0** 支持单值端口。本地源码仍标为 0.1.0，增加了 M4.1 区间和 M4.2 匿名集合，均未发布。`python -B scripts/check_registry.py` 在仓外核对注册表旧包的多链路径及两种新语法的拒绝结果。用 `moon test candidate_test.mbt --target wasm --deny-warn` 和相同命令的 `--target js` 复核源码候选。详见[独立安装和 Playgrounds 记录](docs/consumer.md)。
+
 ## 从源码运行
 
 安装 [MoonBit 稳定工具链](https://www.moonbitlang.com/download/) 和 Node.js 26（JS 入口需要 `process.getBuiltinModule`，支持 Node 22.3 以上）。首次解析依赖需要 Mooncakes 网络访问或已填充的本地缓存。
@@ -55,6 +57,34 @@ moon run cmd/main --target js -- fixtures/input.nft fixtures/packets.json
 第 1 项是 Redis 规则明确拒绝，第 2 项是 HTTPS 规则放行，第 3 项是外部 SSH 落到默认拒绝。第 4 项的源地址 `192.0.2.10` 属于管理网，两侧分别命中第 6、8 行。只将 nft 侧的 `192.0.2.0/24` 改为 `192.0.2.0/30`，第 4 项就会变成 `nft=DROP policy L3 iptables=ACCEPT rule L8`。
 
 每一列的行号只指向本列文件。四包结果一致仅说明这四项查询在指定入口上的表现。[Linux 隔离检查](docs/linux-check.md)另行验证了两份规则能通过指定版本的工具检查。未执行内核逐包实测。
+
+## 端口区间与规则换序（本地 M4.1）
+
+[区间在前](fixtures/range-first.nft)时，默认允许，先拒绝 `8000-8002`，再允许 `8001`。[单值在前](fixtures/exact-first.nft)只交换两条规则。用[相同的五条查询](fixtures/range-packets.json)运行两次。
+
+```sh
+moon run cmd/main --target wasm -- fixtures/range-first.nft fixtures/range-packets.json
+moon run cmd/main --target wasm -- fixtures/exact-first.nft fixtures/range-packets.json
+```
+
+仅第 3 项（8001）由 DROP 变为 ACCEPT，两版都命中第 4 行。8000 和 8002 仍被拒绝，命中位置由第 4 行移到第 5 行。7999 和 8003 均走默认策略。详见[逐包手算与区间边界](docs/port-ranges.md)。
+
+## 匿名端口集合（本地 M4.2）
+
+[集合在前](fixtures/set-first.nft)时，`tcp dport { 22, 8000-8002 } drop` 先于 `tcp dport 8001 accept`。[单值在前](fixtures/set-exact-first.nft)只交换这两行。默认允许，按[六项查询](fixtures/set-packets.json)顺序比对。
+
+```sh
+moon run cmd/main --target wasm -- fixtures/set-first.nft fixtures/set-packets.json
+moon run cmd/main --target wasm -- fixtures/set-exact-first.nft fixtures/set-packets.json
+```
+
+| 目的端口 | 集合在前 | 单值在前 |
+| --- | --- | --- |
+| 22、8000、8002 | DROP L4 | DROP L5 |
+| 7999、8003 | ACCEPT 策略 L3 | ACCEPT 策略 L3 |
+| 8001 | DROP L4 | ACCEPT L4 |
+
+可混用单值和不相交的闭区间。相邻成员有效，重复和交叠报告未支持，空集和倒序报告输入错误。集合内可以在成员前后换行，也可保留一个末逗号。规则位置指向起始行列。详见[语义表、反例与预算](docs/port-sets.md)。
 
 ## 多链路径
 
@@ -107,10 +137,10 @@ fn inspect_batch(
 - 文件使用 UTF-8。CLI 读取文件时允许文件开头有一个 UTF-8 BOM，仍严格检查其余字节。库接口接收已解码且不含 BOM 的字符串。两份规则文本接受 LF 和 CRLF，拒绝 NUL。这些兼容处理仅限本项目。与外部工具核对时使用无 BOM、LF 结尾的样本。按样例排版，`table ip NAME {` 和 `chain NAME {` 各占一行，两个右花括号分别独立成行。允许空行、制表符和 `#` 注释。
 - 表名和链名最长 255 个 ASCII 字节，以英文字母开头，后续可含数字和下划线。未加引号的名称区分大小写，不能使用 `drop` 等全局保留词。`input`、`filter` 和 `last` 可以作名称。表名为 `last` 时，链名不能是小写 `never` 或 `used`。
 - 只接受 `type filter hook input priority N` 和接下来的一次显式 `policy accept` 或 `policy drop`。N 为规范的有符号十进制 Int32 或 `filter`（0）。语句用分号或换行分隔。
-- 规则形式为 `[ip saddr IPv4/CIDR] [tcp dport PORT] accept|drop`，条件按此顺序结合，允许无条件裁决。端口为单个十进制数 0–65535。前缀长度和端口都用无多余前导零的十进制写法。首个命中决定当前链结果，无命中才引用策略。
+- 规则形式为 `[ip saddr IPv4/CIDR] [tcp dport PORT] accept|drop`，条件按此顺序结合，允许无条件裁决。端口为 0–65535 的单值，本地源码还接受一个无空格的闭区间 `LOW-HIGH` 或花括号包围的匿名数值集合。两端均包含，允许等端点，拒绝倒序。前缀长度和端口都用无多余前导零的十进制写法。首个命中决定当前链结果，无命中才引用策略。
 - [查询](fixtures/packets.json)为非空 JSON 数组。每项恰好包含 `src`、`dst` 两个 IPv4 地址字符串、`proto` 值 `"tcp"`、`sport` 和 `dport` 两个 0–65535 的十进制整数。保留顺序和重复项。
 - [对照](fixtures/after.v4)只接受单个显式 `*filter` 表，须声明 `:INPUT` 策略并以 `COMMIT` 结束。先检查全表的无效跳转、链循环、链名和接口名长度、内建链的接口方向及 multiport 范围，再从 INPUT 追踪。INPUT 不能指定输出接口，OUTPUT 不能指定输入接口，通配符 `+` 也不例外。即使错误跳转位于无条件放行之后，也会阻止输出。单纯的孤立链或规则遮蔽不阻止追踪。未建模的匹配、接口信息不足和 REJECT 均不转换为 DROP。
-- 额外的表与链仅限多链模式。ip6/inet、集合、服务名、跳转、连接状态等均在 nft 首轮模型之外。后续基础链仍可能拒绝已被当前链接受的包，因此必须先检查全文。当前检查器只识别约定文法，无法替代 nft 的语法检查。
+- 额外的表与链仅限多链模式。ip6/inet、命名集合、地址集合、服务名、跳转、连接状态等仍未支持。后续基础链仍可能拒绝已被当前链接受的包，因此必须先检查全文。当前检查器只识别约定文法，无法替代 nft 的语法检查。
 
 | 状态 | 示例 | CLI 行为 |
 | --- | --- | --- |
@@ -130,7 +160,8 @@ CLI 接受普通文件，每份最多 6,291,459 字节。文件读取会按大�
 | 输入或工作量 | 上限 |
 | --- | --- |
 | 每份解码文本 | 2,097,152 个 UTF-16 码元，规则文本在归一换行前计数 |
-| nft | 16,384 条非空语句，含声明和括号。每句最多 32 个词 |
+| nft | 16,384 条非空语句，含声明和括号。每句最多 32 个词，集合整体占一个词 |
+| 匿名端口集合 | 单集合最多 1,024 项、16,384 UTF-16 码元，全文跨链共 16,384 项。单成员或多成员集合规则每次检查均只计一次 |
 | 查询 | 8,192 项，JSON 嵌套 32 层，字符串以外的逗号最多 65,536 个 |
 | iptables | 128 条声明链，16,384 条非空非注释记录，65,536 个物理行 |
 | 每批计算 | nft 最多实际检查 8,388,608 条候选规则，iptables 累计最多追踪 1,048,576 步 |
@@ -158,10 +189,12 @@ python -B scripts/crosscheck_iptables.py
 python -B scripts/stress.py
 python -B scripts/multichain_model.py
 python -B scripts/crosscheck_multichain.py
-python scripts/mutations.py
+python -B scripts/crosscheck_ranges.py
+python -B scripts/crosscheck_sets.py
+python -B scripts/mutations.py
 ```
 
-独立模型分别比对 nft 的 211 份策略、13,058 项查询和 4 项文件检查，以及 iptables 的 76 份策略、3,788 项查询和 5 个错误批次。多链差分核对 98 份策略的 1,782 项完整路径，其中 727 项有多种合法次序。变异脚本只在临时源码副本中逐一引入 25 处错误，检查对应的 MoonBit 断言能否发现它们。
+独立模型分别比对 nft 的 211 份策略、13,058 项查询和 4 项文件检查，以及 iptables 的 76 份策略、3,788 项查询和 5 个错误批次。多链差分核对 98 份策略的 1,782 项完整路径，其中 727 项有多种合法次序。区间对照另查 10 条手算查询和 16 份合成策略的 280 条路径。集合对照用 12 条手算和 688 条生成查询，逐项核对路径与候选计费。变异脚本只在临时源码副本中逐一引入 33 处错误，检查对应的 MoonBit 断言能否发现它们。
 
 [压力测试](scripts/stress.py)分别用 4,096 条不同端口规则和不限端口规则，重复回放 1,024 项查询并逐行核对，再单测末条命中与各个上限。耗时仅供参考。用 `python -B scripts/test_check_linux.py` 离线核对 [28 个共享样本](fixtures/official.json)与已记录的工具诊断。普通测试和 CI 不调用系统规则工具。另行复测 Linux 工具的环境要求与限制见[隔离检查说明](docs/linux-check.md)。
 

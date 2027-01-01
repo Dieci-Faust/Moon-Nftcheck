@@ -137,13 +137,19 @@ fn read_queries(text : String) -> Array[Query] raise Problem {
 
 ///|
 fn Query::matches(self : Query, rule : NftRule) -> Bool {
-  rule.space.matches_v4(self.src, self.dst, Tcp, self.sport, self.dport)
+  guard rule.space.matches_v4(self.src, self.dst, Tcp, self.sport, self.dport) else {
+    return false
+  }
+  match rule.members {
+    None => true
+    Some(ranges) => member_matches(ranges, self.dport)
+  }
 }
 
 ///|
-/// Merge the two ordered candidate lists without copying them. A wildcard
-/// may precede an exact port even on the same line, so compare statement
-/// order. The full network predicate still decides every candidate.
+/// Merge by statement order, even on shared lines. General rules include
+/// sets, unrestricted ports and non-singleton ranges. Charge each inspected
+/// candidate once, even when its port range or source does not match.
 fn Chain::decide(
   self : Chain,
   q : Query,
@@ -153,7 +159,7 @@ fn Chain::decide(
     Some(rules) => rules[:]
     None => []
   }
-  let general = self.any_port
+  let general = self.general
   let mut i = 0
   let mut j = 0
   while i < general.length() && j < exact.length() {

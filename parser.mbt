@@ -1,6 +1,6 @@
 ///|
-/// Each statement is confined to one source line. Only a semicolon or
-/// newline separates statements. Braces must occupy the documented positions.
+/// A statement starts at a physical line and column. Only a TCP port set
+/// operand may continue onto later lines.
 priv struct Statement {
   line : Int32
   column : Int32
@@ -37,8 +37,19 @@ fn policy_text(text : String, source : String) -> String raise Problem {
 }
 
 ///|
+fn statement_words(part : StringView) -> Array[String] {
+  part
+  .split(" ")
+  .filter(s => !s.is_empty())
+  .take(33)
+  .map(s => s.to_owned())
+  .collect()
+}
+
+///|
 fn statements(text : String) -> Array[Statement] raise Problem {
   let result = []
+  let mut pending : OpenSet? = None
   let lines = policy_text(text, "nft").split("\n")
   for i, raw in lines {
     let line = i + 1
@@ -51,27 +62,39 @@ fn statements(text : String) -> Array[Statement] raise Problem {
     let mut start = 1
     for part in body.split(";") {
       let column = start + part.length() - part.trim_start(chars=" ").length()
+      let separated = start + part.length() <= body.length()
       start += part.length() + 1
-      let words = part
-        .split(" ")
-        .filter(s => !s.is_empty())
-        .take(33)
-        .map(s => s.to_owned())
-        .collect()
-      if !words.is_empty() {
-        if result.length() >= MAX_STATEMENTS || words.length() > 32 {
+      let current = match pending {
+        Some(open) => Some((open, part))
+        None => OpenSet::begin(part, line, column, shared)
+      }
+      let s : Statement = match current {
+        Some((open, _)) => open.statement
+        None => { line, column, shared, words: statement_words(part), }
+      }
+      if part.contains_any(chars="\\\"") {
+        raise Unsupported(s.position(), "quotes and line continuations")
+      }
+      if current is Some((open, fragment)) {
+        if !open.consume(fragment, separated) {
+          pending = Some(open)
+          continue
+        }
+        pending = None
+      }
+      if !s.words.is_empty() {
+        if result.length() >= MAX_STATEMENTS || s.words.length() > 32 {
           raise Unsupported(
-            "nft:\{line}",
+            s.position(),
             "limit of 16384 statements and 32 words per statement",
           )
-        }
-        let s : Statement = { line, column, shared, words, }
-        if part.contains_any(chars="\\\"") {
-          raise Unsupported(s.position(), "quotes and line continuations")
         }
         result.push(s)
       }
     }
+  }
+  if pending is Some(open) {
+    raise Invalid(open.statement.position(), "unterminated TCP port set")
   }
   result
 }
@@ -207,24 +230,56 @@ fn source_range(cidr : String, pos : String) -> @fw.IpRange raise Problem {
 }
 
 ///|
-fn single_port(value : String, pos : String) -> @fw.PortRange raise Problem {
-  if nondecimal_literal(value[:]) ||
-    value.contains_any(chars="{,:@$}") ||
-    value.iter().any(c => c.is_ascii_alphabetic()) ||
-    (value.contains("-") && !value.has_prefix("-")) {
-    raise Unsupported(pos, "only one numeric TCP destination port is modeled")
+fn port_endpoint(value : StringView, pos : String) -> Int32 raise Problem {
+  if nondecimal_literal(value) {
+    raise Unsupported(pos, "use a decimal TCP port without a leading zero")
   }
-  let n = @string.parse_int(value, radix=10) catch {
-    _ => raise Invalid(pos, "expected a decimal TCP port in 0..65535")
-  }
-  guard n.to_string() == value && @fw.PortRange::single(n) is Some(port) else {
+  guard value.length() <= 5 &&
+    !value.is_empty() &&
+    (value.length() == 1 || !value.has_prefix("0")) &&
+    value.iter().all(c => c >= '0' && c <= '9') else {
     raise Invalid(pos, "expected a decimal TCP port in 0..65535")
   }
-  port
+  @string.parse_int(value, radix=10) catch {
+    _ => raise Invalid(pos, "expected a decimal TCP port in 0..65535")
+  }
 }
 
 ///|
-fn rule_of(s : Statement, order : Int32) -> (Int32?, NftRule) raise Problem {
+/// Split only once, even for a very long malformed token. The public range
+/// constructor enforces the 16-bit limits and rejects descending bounds.
+fn destination_ports(
+  value : String,
+  pos : String,
+) -> @fw.PortRange raise Problem {
+  if value.contains_any(chars="{,:@$}") ||
+    value.iter().any(c => c.is_ascii_alphabetic()) {
+    raise Unsupported(pos, "expected a numeric TCP port or one LOW-HIGH range")
+  }
+  let (low, high) = match value.split_once("-") {
+    None => {
+      let n = port_endpoint(value[:], pos)
+      (n, n)
+    }
+    Some((left, right)) => {
+      if left.is_empty() || right.is_empty() || right.contains("-") {
+        raise Invalid(pos, "expected two TCP port endpoints in LOW-HIGH")
+      }
+      (port_endpoint(left, pos), port_endpoint(right, pos))
+    }
+  }
+  guard @fw.PortRange::new(low, high) is Some(ports) else {
+    raise Invalid(pos, "expected TCP ports with 0 <= LOW <= HIGH <= 65535")
+  }
+  ports
+}
+
+///|
+fn rule_of(
+  s : Statement,
+  order : Int32,
+  remaining : Int32,
+) -> (Int32?, NftRule) raise Problem {
   let line = s.line
   let pos = s.position()
   // A complete match can stand alone in nft. Diagnose absent operands
@@ -247,13 +302,16 @@ fn rule_of(s : Statement, order : Int32) -> (Int32?, NftRule) raise Problem {
   }
   let any = @fw.IpRange::any_v4()
   let ports = @fw.PortRange::any()
-  let (src, proto, dst_port) : (@fw.IpRange, @fw.Protocol, @fw.PortRange) = match
-    conditions {
-    [] => (any, Any, ports)
-    ["ip", "saddr", net] => (source_range(net, pos), Any, ports)
-    ["tcp", "dport", port] => (any, Tcp, single_port(port, pos))
+  let (src, proto, (dst_port, members)) : (
+    @fw.IpRange,
+    @fw.Protocol,
+    (@fw.PortRange, Array[@fw.PortRange]?),
+  ) = match conditions {
+    [] => (any, Any, (ports, None))
+    ["ip", "saddr", net] => (source_range(net, pos), Any, (ports, None))
+    ["tcp", "dport", port] => (any, Tcp, port_condition(port, pos, remaining))
     ["ip", "saddr", net, "tcp", "dport", port] =>
-      (source_range(net, pos), Tcp, single_port(port, pos))
+      (source_range(net, pos), Tcp, port_condition(port, pos, remaining))
     [.., "accept"] | [.., "drop"] =>
       raise Invalid(pos, "multiple verdicts in a rule")
     _ =>
@@ -280,7 +338,7 @@ fn rule_of(s : Statement, order : Int32) -> (Int32?, NftRule) raise Problem {
   } else {
     None
   }
-  (key, { order, space, decision, })
+  (key, { order, space, members, decision, })
 }
 
 ///|
@@ -328,6 +386,7 @@ fn parse_chains(text : String, multi : Bool) -> Array[Chain] raise Problem {
   let chains : Array[Chain] = []
   let mut i = 0
   let mut after_last = false
+  let mut remaining = MAX_TOTAL_MEMBERS
   while true {
     let t = require(i)
     let table = table_name(t)
@@ -362,7 +421,7 @@ fn parse_chains(text : String, multi : Bool) -> Array[Chain] raise Problem {
       after_last = after_last || name == "last"
       let priority = priority_of(require(i + 1))
       let policy = policy_of(require(i + 2))
-      let any_port = []
+      let general = []
       let by_port : Map[Int32, Array[NftRule]] = Map([])
       i += 3
       while true {
@@ -371,13 +430,16 @@ fn parse_chains(text : String, multi : Bool) -> Array[Chain] raise Problem {
         if s.words is ["}"] {
           break
         }
-        let (key, rule) = rule_of(s, i)
+        let (key, rule) = rule_of(s, i, remaining)
+        if rule.members is Some(members) {
+          remaining -= members.length()
+        }
         match key {
           Some(port) => by_port.get_or_init(port, () => []).push(rule)
-          None => any_port.push(rule)
+          None => general.push(rule)
         }
       }
-      chains.push({ table, name, priority, policy, any_port, by_port, })
+      chains.push({ table, name, priority, policy, general, by_port, })
       let end = require(i)
       if end.words is ["chain", ..] {
         if !multi {

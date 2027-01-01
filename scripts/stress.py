@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 
 from crosscheck import BUILD, CLIS
+from crosscheck_multichain import check_large
 
 TEXT_LIMIT = 2_097_152
 QUERY_LIMIT = 8_192
@@ -100,6 +101,16 @@ def saved_chains(count):
     return SAVED + declarations + jumps + f"-A {names[-1]} -j ACCEPT\nCOMMIT\n"
 
 
+def tied_policies(peer_line):
+    hits = [
+        dict(table="sample", chain=name, required=True,
+             decision=dict(verdict="ACCEPT", origin="policy", line=line, column=40))
+        for name, line in [("input", 3), ("peer", peer_line)]
+    ]
+    step = dict(priority=0, order_known=False, hits=hits)
+    return dict(verdict="ACCEPT", order_known=False, path=[step], iptables=None)
+
+
 def boundaries(folder):
     def verify(label, expected=None, error=None, **texts):
         paths = prepare(folder, **texts)
@@ -169,6 +180,61 @@ def boundaries(folder):
     verify("checks-limit", [DROP] * len(batch), nft=nft, packets=json.dumps(batch))
     verify("checks-over", error="unsupported nft:", nft=nft,
            packets=json.dumps(batch + [dict(PACKET, src="192.0.2.5")]))
+
+    # Range width must not change cost. All 4096 wide intervals miss
+    # port 5000, then a final query would hit the very first interval.
+    wide = "tcp dport 5001-65535 accept\n"
+    nft = HEADER + wide * 4096 + FOOTER
+    over = json.dumps(batch + [dict(PACKET, dport=65535)])
+    reason = "unsupported nft: batch exceeds 8388608 rule checks"
+    verify("range-limit", [DROP] * len(batch), nft=nft, packets=json.dumps(batch))
+    verify("range-over", error=reason, nft=nft, packets=over)
+    verify("range-equal-index", [DROP] * (len(batch) + 1), packets=over,
+           nft=HEADER + "tcp dport 0-0 accept\n" * 4096 + FOOTER)
+    verify("range-last", error="invalid nft:4:9:",
+           nft=HEADER + "accept; tcp dport 81-80 drop\n" + FOOTER)
+
+    # Two tied chains split the same 4096 misses. The extra packet
+    # cannot reset the budget at a chain boundary or produce partial rows.
+    chain = HEADER.split("\n", 1)[1].replace("policy drop", "policy accept") + wide * 2048 + "  }\n"
+    tied = "table ip sample {\n" + chain + chain.replace("chain input", "chain peer") + "}\n"
+    expected = tied_policies(2054)
+    for host in CLIS:
+        files = prepare(folder, tied, json.dumps(batch))
+        check_large([host, CLIS[host], "--multi", *files], len(batch), [expected])
+        check(host, "range-tied-over", ["--multi", *prepare(folder, tied, over)], error=reason)
+
+    # The per-set cap counts compact and spaced members equally. A body
+    # occupies one outer word, regardless of the number of members.
+    members = ", ".join(map(str, reversed(range(1024))))
+    block = "tcp dport { " + members + " } accept\n"
+    verify("set-members-limit", [DROP], nft=HEADER + block + FOOTER)
+    verify("set-members-over", error="unsupported nft:4: more than 1024",
+           nft=HEADER + block.replace(" }", ",1024}").replace(", ", ",") + FOOTER)
+    # A complete document of sixteen sets, followed by one excess member.
+    verify("set-total-limit", [DROP], nft=HEADER + block * 16 + FOOTER)
+    verify("set-total-over", error="unsupported nft:20: more than 16384",
+           nft=HEADER + block * 16 + "tcp dport {22} drop\n" + FOOTER)
+    # Both physical and logical boundaries, including braces and normalised LF.
+    padded = "tcp dport {\r\n" + " " * (16_384 - 7) + "5000} accept\n"
+    verify("set-units-limit", ["nft=ACCEPT rule L4"], nft=HEADER + padded + FOOTER)
+    verify("set-units-over", error="unsupported nft:4: TCP port set exceeds",
+           nft=HEADER + padded.replace("5000", " 5000") + FOOTER)
+    verify("set-last", error="invalid nft:4:9:",
+           nft=HEADER + "accept; tcp dport {22,81-80} drop\n" + FOOTER)
+    verify("set-many-wide-limit", [DROP] * len(batch), packets=json.dumps(batch),
+           nft=HEADER + "tcp dport {0-4999,5001-65535} accept\n" * 4096 + FOOTER)
+    verify("set-many-wide-over", error=reason, packets=over,
+           nft=HEADER + "tcp dport {0-4999,5001-65535} accept\n" * 4096 + FOOTER)
+    split = chain.split(wide, 1)[0] + block * 8 + "  }\n"
+    other = split.replace("chain input", "chain peer")
+    shared = "table ip sample {\n" + split + other
+    for host, artifact in CLIS.items():
+        files = prepare(folder, shared + "}\n")
+        check_large([host, artifact, "--multi", *files], 1, [tied_policies(14)])
+        extra = shared.removesuffix("  }\n") + "tcp dport {22} drop\n  }\n}\n"
+        check(host, "set-total-tied-over", ["--multi", *prepare(folder, extra)],
+              error="unsupported nft:23: more than 16384")
 
     def trace(misses):
         return (SAVED + "-A INPUT -p tcp --dport 22 -j DROP\n" * misses

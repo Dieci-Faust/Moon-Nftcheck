@@ -1,6 +1,6 @@
 ///|
-test "published network primitives for two independent consumers" {
-  assert_eq(@fw.version(), "moon-fwcheck 0.3.0")
+test "public network primitives for two independent consumers" {
+  assert_eq(@fw.version(), "moon-fwcheck 0.5.0")
   let subnet = @fw.IpRange::parse_cidr("192.0.2.0/24").unwrap()
   let host = @fw.IpRange::parse_cidr("192.0.2.10/32").unwrap()
   let other = @fw.IpRange::parse_cidr("203.0.113.9/32").unwrap()

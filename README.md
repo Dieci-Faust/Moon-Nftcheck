@@ -6,16 +6,17 @@
 
 默认模式按[单链样例](fixtures/input.nft)逐项列出命中的规则或默认策略及原文行号。加上 `--multi` 可追踪多张表中的基础链。另传一份 iptables 保存文件即可查看同一组查询在 `filter/INPUT` 的停止位置。程序只读传入的本地文件，不读取主机规则，不修改防火墙，不发送测试包。
 
-## 从 Mooncakes 引入
+## 从 Mooncakes 引入 0.2.0
 
-在使用方的 MoonBit 模块根目录运行以下命令。
+当 Mooncakes 可解析 Nftcheck 0.2.0 和 Fwcheck 0.5.0 时，在使用方的 MoonBit 模块根目录运行以下命令。
 
 ```sh
 moon update
-moon add Dieci-Faust/moon_nftcheck@0.1.0
+moon add Dieci-Faust/moon_nftcheck@0.2.0
+moon tree --json
 ```
 
-在调用方的 `moon.pkg` 中导入根包。Mooncakes 会一并解析 `Dieci-Faust/moon_fwcheck@0.3.0`。
+只需直接添加 Nftcheck。它通过 Mooncakes 引入唯一的外部依赖 `Dieci-Faust/moon_fwcheck@0.5.0`。在调用方的 `moon.pkg` 中导入根包。
 
 ```moonbit
 import {
@@ -23,13 +24,13 @@ import {
 }
 ```
 
-将规则和查询的文本内容传给 `@nft.parse_nft(rules).evaluate(packets)`。多链输入使用 `@nft.parse_ruleset(rules).evaluate(packets)`。本仓的[公共接口](pkg.generated.mbti)还包含仅本地源码提供的 `Chain::dport_cuts`。
+将规则和查询的文本内容传给 `@nft.parse_nft(rules).evaluate(packets)`。多链输入使用 `@nft.parse_ruleset(rules).evaluate(packets)`。两个入口都支持 `tcp dport 8000-8002` 和 `tcp dport { 22, 8000-8002 }`。单链还可用 [`Chain::dport_cuts`](#从解析好的单链取得目的端口切点) 读取分段边界。
 
-注册表中的 **0.1.0** 支持单值端口。本地源码仍标为 0.1.0，增加了 M4.1 区间、M4.2 匿名集合和 M4.5 只读切点，均未发布。`python -B scripts/check_registry.py` 在仓外核对注册表旧包的多链路径及两种新语法的拒绝结果。用 `moon test candidate_test.mbt --target wasm --deny-warn` 和相同命令的 `--target js` 复核源码候选。详见[独立安装和 Playgrounds 记录](docs/consumer.md)。
+**从 0.1.0 升级。** 既有调用无需改参数。旧版只接受单值端口，原先报未支持的区间和匿名集合现在可能返回裁决。需要复现旧行为时，使用 `moon add Dieci-Faust/moon_nftcheck@0.1.0`，传递依赖为 Fwcheck 0.3.0。详见[版本差异](docs/compatibility.md)和[依赖核对](docs/consumer.md)。
 
 ## 从源码运行
 
-安装 [MoonBit 稳定工具链](https://www.moonbitlang.com/download/) 和 Node.js 26（JS 入口需要 `process.getBuiltinModule`，支持 Node 22.3 以上）。首次解析依赖需要 Mooncakes 网络访问或已填充的本地缓存。
+安装 [MoonBit 稳定工具链](https://www.moonbitlang.com/download/) 和 Node.js 26（JS 入口需要 `process.getBuiltinModule`，支持 Node 22.3 以上）。以下示例使用 [`moon.mod`](moon.mod) 标为 0.2.0 的源码，需能从 Mooncakes 取得 Fwcheck 0.5.0。
 
 ```sh
 git clone https://github.com/Dieci-Faust/Moon-Nftcheck.git
@@ -39,7 +40,7 @@ moon tree --json
 moon run cmd/main --target wasm -- fixtures/input.nft fixtures/packets.json fixtures/after.v4
 ```
 
-依赖树中应只有一个 `Dieci-Faust/moon_fwcheck`，来源为 `registry`、版本为 `0.3.0`。本项目无须主仓源码或其他配套仓。可省略最后一个参数，仅运行 nft 侧。
+根模块的依赖树中应只有一个 `Dieci-Faust/moon_fwcheck@0.5.0`，来源为 `registry`。可省略最后一个参数，仅运行 nft 侧。
 
 ```sh
 moon run cmd/main --target js -- fixtures/input.nft fixtures/packets.json
@@ -58,7 +59,7 @@ moon run cmd/main --target js -- fixtures/input.nft fixtures/packets.json
 
 每一列的行号只指向本列文件。四包结果一致仅说明这四项查询在指定入口上的表现。[Linux 隔离检查](docs/linux-check.md)另行验证了两份规则能通过指定版本的工具检查。未执行内核逐包实测。
 
-## 端口区间与规则换序（本地 M4.1）
+## 端口区间与规则换序
 
 [区间在前](fixtures/range-first.nft)时，默认允许，先拒绝 `8000-8002`，再允许 `8001`。[单值在前](fixtures/exact-first.nft)只交换两条规则。用[相同的五条查询](fixtures/range-packets.json)运行两次。
 
@@ -69,7 +70,7 @@ moon run cmd/main --target wasm -- fixtures/exact-first.nft fixtures/range-packe
 
 仅第 3 项（8001）由 DROP 变为 ACCEPT，两版都命中第 4 行。8000 和 8002 仍被拒绝，命中位置由第 4 行移到第 5 行。7999 和 8003 均走默认策略。详见[逐包手算与区间边界](docs/port-ranges.md)。
 
-## 匿名端口集合（本地 M4.2）
+## 匿名端口集合
 
 [集合在前](fixtures/set-first.nft)时，`tcp dport { 22, 8000-8002 } drop` 先于 `tcp dport 8001 accept`。[单值在前](fixtures/set-exact-first.nft)只交换这两行。默认允许，按[六项查询](fixtures/set-packets.json)顺序比对。
 
@@ -103,7 +104,7 @@ python -B scripts/crosscheck_m43.py
 
 ## 两版规则在哪些目的端口上不同（本地 M4.4）
 
-在源码副本根目录先核对 [M4.3 固定来源](fixtures/m43/manifest.json)，通过后进入[独立消费模块](m44/)。它从本仓源码导入公开根包，构建时嵌入上述四份规则。无参运行保留两组原始报告。也可在[运行时指定两份规则](#运行时比较两份本地规则本地-m46)。根 CLI 和注册表包不变。
+在源码副本根目录先核对 [M4.3 固定来源](fixtures/m43/manifest.json)，通过后进入[独立消费模块](https://github.com/Dieci-Faust/Moon-Nftcheck/tree/main/m44)。`m44/moon.work` 选择父目录的 Nftcheck 0.2.0，间接使用注册表的 Fwcheck 0.5.0。构建时嵌入上述四份规则。无参运行保留两组原始报告，也可在[运行时指定两份规则](#运行时比较两份本地规则本地-m46)。比较器只随源码仓库提供。
 
 ```sh
 python -B scripts/check_m43.py
@@ -125,9 +126,9 @@ moon test . --target js --deny-warn
 
 区间组共 5 段，集合组共 7 段，集合组的 22 也只变了位置。其余端口均走 `ACCEPT policy L3:44`。每组独立逐点核对 65,536 项。以上是单链模型推导，实际包观测为零。详见[全表、反例、限额和复跑说明](docs/m44.md)。
 
-## 从解析好的单链取得目的端口切点（本地 M4.5）
+## 从解析好的单链取得目的端口切点
 
-在使用本地源码的模块中导入根包为 `@nft`。例如 [m44/](m44/) 通过 `moon.work` 使用父目录。对已完整解析的链直接调用 `dport_cuts()`，可继续用同一条链求值。
+在调用方将 0.2.0 根包导入为 `@nft`。对已完整解析的链调用 `dport_cuts()` 后，可继续用同一条链求值。
 
 ```moonbit
 fn inspect_ports(
@@ -139,7 +140,7 @@ fn inspect_ports(
 }
 ```
 
-以 [set-first.nft](fixtures/set-first.nft) 为例，返回 `[0, 22, 23, 8000, 8001, 8002, 8003, 65536]`。相邻两数 `p, q` 表示闭区间 `[p, q-1]`，例如 23 到 7999。0 和 65535 都能查询，**65536 只标记结束**。空链或未指定端口时返回 `[0, 65536]`。
+传入 [set-first.nft](fixtures/set-first.nft) 和 [set-packets.json](fixtures/set-packets.json)，返回值的第一项是 `[0, 22, 23, 8000, 8001, 8002, 8003, 65536]`。相邻两数 `p, q` 表示闭区间 `[p, q-1]`，例如 23 到 7999。0 和 65535 都能查询，**65536 只标记结束**。空链或未指定端口时返回 `[0, 65536]`。
 
 数组严格升序、无重复，每次调用都得到独立副本。被前序规则遮蔽的 8001 仍提供切点。裁决和命中位置由 `evaluate` 给出。上面的 M4.4 示例会先完整解析两版，再合并两侧切点。超过 8,192 个代表时整组停止。根目录的测试不会进入独立模块，请分别复跑[根包和消费端](docs/m45.md#复跑)。
 
@@ -212,7 +213,7 @@ fn inspect_batch(
 - 文件使用 UTF-8。CLI 读取文件时允许文件开头有一个 UTF-8 BOM，仍严格检查其余字节。库接口接收已解码且不含 BOM 的字符串。两份规则文本接受 LF 和 CRLF，拒绝 NUL。这些兼容处理仅限本项目。与外部工具核对时使用无 BOM、LF 结尾的样本。按样例排版，`table ip NAME {` 和 `chain NAME {` 各占一行，两个右花括号分别独立成行。允许空行、制表符和 `#` 注释。
 - 表名和链名最长 255 个 ASCII 字节，以英文字母开头，后续可含数字和下划线。未加引号的名称区分大小写，不能使用 `drop` 等全局保留词。`input`、`filter` 和 `last` 可以作名称。表名为 `last` 时，链名不能是小写 `never` 或 `used`。
 - 只接受 `type filter hook input priority N` 和接下来的一次显式 `policy accept` 或 `policy drop`。N 为规范的有符号十进制 Int32 或 `filter`（0）。语句用分号或换行分隔。
-- 规则形式为 `[ip saddr IPv4/CIDR] [tcp dport PORT] accept|drop`，条件按此顺序结合，允许无条件裁决。端口为 0–65535 的单值，本地源码还接受一个无空格的闭区间 `LOW-HIGH` 或花括号包围的匿名数值集合。两端均包含，允许等端点，拒绝倒序。前缀长度和端口都用无多余前导零的十进制写法。首个命中决定当前链结果，无命中才引用策略。
+- 规则形式为 `[ip saddr IPv4/CIDR] [tcp dport PORT] accept|drop`，条件按此顺序结合，允许无条件裁决。端口可写为 0–65535 的单值、无空格的闭区间 `LOW-HIGH` 或花括号包围的匿名数值集合。两端均包含，允许等端点，拒绝倒序。前缀长度和端口都用无多余前导零的十进制写法。首个命中决定当前链结果，无命中才引用策略。
 - [查询](fixtures/packets.json)为非空 JSON 数组。每项恰好包含 `src`、`dst` 两个 IPv4 地址字符串、`proto` 值 `"tcp"`、`sport` 和 `dport` 两个 0–65535 的十进制整数。保留顺序和重复项。
 - [对照](fixtures/after.v4)只接受单个显式 `*filter` 表，须声明 `:INPUT` 策略并以 `COMMIT` 结束。先检查全表的无效跳转、链循环、链名和接口名长度、内建链的接口方向及 multiport 范围，再从 INPUT 追踪。INPUT 不能指定输出接口，OUTPUT 不能指定输入接口，通配符 `+` 也不例外。即使错误跳转位于无条件放行之后，也会阻止输出。单纯的孤立链或规则遮蔽不阻止追踪。未建模的匹配、接口信息不足和 REJECT 均不转换为 DROP。
 - 额外的表与链仅限多链模式。ip6/inet、命名集合、地址集合、服务名、跳转、连接状态等仍未支持。后续基础链仍可能拒绝已被当前链接受的包，因此必须先检查全文。当前检查器只识别约定文法，无法替代 nft 的语法检查。
@@ -256,6 +257,8 @@ moon info --target wasm,js
 
 以上测试包含[九个来自公开项目的案例](docs/public-cases.md)。按上游测试中的规则特征独立构造输入，分别检查可确定的裁决、未支持的条件及缺少必要信息时的停止位置。
 
+单独复核版本差异时，在 0.2.0 源码运行 `moon test candidate_test.mbt --target wasm --deny-warn`，再换成 `--target js`。`python -B scripts/check_registry.py` 只验证[历史组合 0.1.0 → 0.3.0](docs/consumer.md#m42-同版号隔离复验)的多链路径和拒绝结果。
+
 [差分和变异测试](docs/differential.md)使用 Python 3.10+ 标准库。库和 CLI 运行时无需 Python。构建两个 release 产物后，在根目录执行以下检查。
 
 ```sh
@@ -273,7 +276,7 @@ python -B scripts/mutations.py
 
 [压力测试](scripts/stress.py)分别用 4,096 条不同端口规则和不限端口规则，重复回放 1,024 项查询并逐行核对，再单测末条命中与各个上限。耗时仅供参考。用 `python -B scripts/test_check_linux.py` 离线核对 [28 个共享样本](fixtures/official.json)与已记录的工具诊断。普通测试和 CI 不调用系统规则工具。另行复测 Linux 工具的环境要求与限制见[隔离检查说明](docs/linux-check.md)。
 
-[probe](https://github.com/Dieci-Faust/Moon-Nftcheck/tree/main/probe) 是源码仓库中独立的验证模块，不随 Mooncakes 包分发。在该目录另跑 `moon tree --json`、`moon check --target wasm --deny-warn`、`moon test --target wasm` 和 `moon test --target js`。它验证公共网络类型的复用，双栈探针通过不表示本项目支持 IPv6。
+[probe](https://github.com/Dieci-Faust/Moon-Nftcheck/tree/main/probe) 独立依赖 Fwcheck 0.5.0，检查其版本和公共网络类型。在该目录另跑 `moon tree --json`、`moon check --target wasm --deny-warn`、`moon test --target wasm` 和 `moon test --target js`。它不随 Mooncakes 包分发，双栈探针通过不表示本项目支持 IPv6。
 
 [架构与前期调研](docs/design.md) · [兼容性与依据](docs/compatibility.md) · [多链语义](docs/multichain.md) · [路线图](ROADMAP.md) · [接手说明](agent.md) · [开发日志](docs/development-log.md) · [三平台 CI](https://github.com/Dieci-Faust/Moon-Nftcheck/actions/workflows/ci.yml)
 

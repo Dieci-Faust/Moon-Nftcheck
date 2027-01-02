@@ -41,10 +41,16 @@ jobs:
           for dir in probe .; do
             (cd "$dir" && moon tree --json) | node -e '
               const tree = JSON.parse(require("node:fs").readFileSync(0, "utf8"))
+              const root = tree.modules[tree.root]
+              const probe = process.argv[1] === "probe"
               const deps = tree.modules.filter(m => m.name === "Dieci-Faust/moon_fwcheck")
-              console.log(deps)
-              if (deps.length !== 1 || deps[0].source.kind !== "registry" ||
-                  deps[0].version !== "0.3.0") process.exit(1)'
+              console.log(root, deps)
+              if (root.name !== (probe ? "scratch/fwcheck_probe" : "Dieci-Faust/moon_nftcheck") ||
+                  (!probe && root.version !== "0.2.0") || tree.modules.length !== 2 ||
+                  deps.length !== 1 || deps[0].source.kind !== "registry" ||
+                  deps[0].version !== "0.5.0" || tree.edges.length !== 1 ||
+                  tree.edges[0].from !== tree.root ||
+                  tree.modules[tree.edges[0].to] !== deps[0]) process.exit(1)' "$dir"
           done
       - name: Verify published 0.1.0 separately from the local candidate
         if: github.event_name == 'workflow_dispatch'
@@ -52,9 +58,12 @@ jobs:
       - name: Run the independent dependency probe
         working-directory: probe
         run: |
-          moon check --target wasm --deny-warn
-          moon test --target wasm
-          moon test --target js
+          moon fmt --check
+          moon info --target wasm,js
+          for backend in wasm js; do
+            moon check --target "$backend" --deny-warn
+            moon test --target "$backend" --deny-warn
+          done
       - name: Check the library and replay the fixtures
         run: |
           moon fmt --check
@@ -79,6 +88,8 @@ jobs:
 
           archive, = Path("_build/publish").glob("*.zip")
           with ZipFile(archive) as package:
+              if package.testzip() or package.read("moon.mod") != Path("moon.mod").read_bytes():
+                  raise SystemExit("Corrupt archive or stale module manifest")
               for name in ("nft", "queries", "reference", "official"):
                   path = Path(f"fixture_{name}_test.mbt")
                   if package.read(path.name) != path.read_bytes():
@@ -102,7 +113,8 @@ jobs:
                       raise SystemExit(f"Missing or stale M4.5 file: {name}")
               if package.read("docs/m46.md") != Path("docs/m46.md").read_bytes():
                   raise SystemExit("Missing or stale M4.6 handoff")
-              if any(p.startswith(("probe/", "m44/", "_build/", ".mooncakes/")) for p in package.namelist()):
+              if any(p == "moon.work" or p.startswith(("probe/", "m44/", "_build/", ".mooncakes/"))
+                     for p in package.namelist()):
                   raise SystemExit("Unexpected module or cache in package")
           PY
       - name: Cross-check both release CLIs against independent IPv4 expectations
@@ -139,11 +151,11 @@ jobs:
           if (len(modules) != 3 or modules[tree["root"]]["name"] != "local/m44"
                   or sorted(edges) != sorted([("local/m44", nft["name"]), (nft["name"], fw["name"])])):
               sys.exit("Unexpected M4.4 dependency graph")
-          if (nft["source"]["kind"] != "local" or nft["version"] != "0.1.0"
+          if (nft["source"]["kind"] != "local" or nft["version"] != "0.2.0"
                   or not Path(nft["source"]["path"]).samefile("..")):
               sys.exit("Expected the parent checkout for M4.4")
-          if fw["source"]["kind"] != "registry" or fw["version"] != "0.3.0":
-              sys.exit("Expected registry Fwcheck 0.3.0 for M4.4")'
+          if fw["source"]["kind"] != "registry" or fw["version"] != "0.5.0":
+              sys.exit("Expected registry Fwcheck 0.5.0 for M4.4")'
           moon fmt --check
           moon info --target wasm,js
           for backend in wasm js; do

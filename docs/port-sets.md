@@ -1,6 +1,6 @@
 # M4.2 · 匿名 TCP 目的端口集合
 
-本地源码候选，版本号保留 0.1.0。已发布的同版号包仍只支持单个端口。仅扩展 IPv4 filter/input 的 `[ip saddr CIDR] tcp dport { ... } accept|drop`，沿用[闭区间](port-ranges.md)与[多链契约](multichain.md)。
+M4.2 当时沿用 0.1.0 版号，匿名集合纳入 0.2.0。注册表的 0.1.0 只支持单个端口。仅扩展 IPv4 filter/input 的 `[ip saddr CIDR] tcp dport { ... } accept|drop`，沿用[闭区间](port-ranges.md)与[多链契约](multichain.md)。
 
 ## 手算先验
 
@@ -40,7 +40,7 @@
 
 ## 交接与复跑
 
-使用[集合在前](../fixtures/set-first.nft)、[单值在前](../fixtures/set-exact-first.nft)和[相同六包](../fixtures/set-packets.json)。在源码副本中运行以下命令。旧包另按[同版号隔离复验](consumer.md)检查，普通回归无需安装旧版 Nftcheck。
+使用[集合在前](../fixtures/set-first.nft)、[单值在前](../fixtures/set-exact-first.nft)和[相同六包](../fixtures/set-packets.json)。在源码副本中运行以下命令。旧包另按[同版号隔离复验](consumer.md#m42-同版号隔离复验)检查，普通回归无需安装旧版 Nftcheck。
 
 ```sh
 for TARGET in wasm js; do

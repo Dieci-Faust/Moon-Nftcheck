@@ -1,16 +1,24 @@
 # moon-nftcheck 接手说明
 
+**2027-01-02 UTC · 总负责人 · 联合发行。** [主仓 v0.5.0](https://github.com/Dieci-Faust/Moon-Fwcheck/releases/tag/v0.5.0) 已通过[三平台和 Pages](https://github.com/Dieci-Faust/Moon-Fwcheck/actions/runs/53281108473)。本人在无工作区覆盖的空项目确认来自 Mooncakes，596 件与提交归档一致，Wasm 和 JS 的 SSH 收回数均为 255、128、0。0.2.0 根模块和 probe 直接依赖该版，m44 使用本地父模块。补明目的端口数组是示例返回值的第一项，单独保留 0.1.0 历史验收。本仓提交、复建、托管 CI 和上架后实装结果随发行另记在本机 `_build/release050-20270102/handoff.md`。
+
+**2027-01-02 UTC · R15.5 发行前文档。** [README](README.md) 按 0.2.0 说明上架后的安装与用法。本次只改文档，已核对清单、版本、模拟依赖图和离线测试。主包正式安装与指纹、干净复建、推送、三平台 CI 和本包发布后安装由总负责人依次核验。见本机 `_build/release050-20270102/docs/handoff.md`。
+
 先读 [README](README.md)、[设计记录](docs/design.md)、[路线图](ROADMAP.md) 和[开发日志](docs/development-log.md)。[GitHub 仓库](https://github.com/Dieci-Faust/Moon-Nftcheck) 的模块名是 `Dieci-Faust/moon_nftcheck`，不要根据本地目录名更改模块名。项目采用 [MIT](LICENSE)，保留 Moon-Fwcheck 的上游许可声明。
 
 ## 边界
 
 - 核心算法、语义、诊断和关键测试使用 MoonBit。JS 入口只负责 Node 文件读取。CLI 不直接实现策略语义。
-- 仅从 Mooncakes 引用 `Dieci-Faust/moon_fwcheck@0.3.0` 的根包。不得导入其 internal、依赖主仓路径、修改主仓，或引入其他配套仓作为运行前提。升级时先评审公开签名、诊断行为和回归样例。
+- 仅使用 `Dieci-Faust/moon_fwcheck` 公开根包。Nftcheck 0.2.0 要求 0.5.0，历史版 0.1.0 使用 0.3.0。不得导入其 internal、依赖主仓路径、修改主仓，或引入其他配套仓作为运行前提。升级时先评审公开签名、诊断行为和回归样例。
 - 只用附件或合成输入。不得读取主机规则、集群凭据，修改防火墙或发包。M2.4 的外部核对仅限[固定样本的隔离检查](docs/linux-check.md)。不得降级到宿主环境或用 sudo 绕过隔离失败。其他外部验证和逐包试验另行授权。不要自动推送、建远端、打标签或发布。
 - 先验证整个候选文本，再求值。未知条件不能跳过，信息不足不能归入 DROP。不得根据一次 accept 推断多链的最终裁决。同级组内名称排序只供展示。新增可修改包或状态的规则前，重新审查同级成员独立性。两侧行号分别引用。
 - 先写预期、边界和反例。重要阶段在提交前安排未参与实现的子智能体独立审核，记录复现、处理结论和复测结果。
 
 ## 本地交接
+
+**2027-01-02（UTC） · R15.5 本地发行准备。** 暂停 R16。按[路线](ROADMAP.md)和[依赖核对](docs/consumer.md#020-依赖来源)分别检查根模块、probe 与 m44。保留 `m44/moon.work` 选择本地父模块 0.2.0，去掉演练用的主包覆盖。旧版安装脚本及历史资料原样保留。M4.3 另锁新模块摘要，18 项离线测试通过。P23 使用固定历史提交。下方第七轮及更早的版本、依赖和实测仅对应当时提交。
+
+原[仓外联调](docs/consumer.md#r155-候选联调)见 `_build/r155-20270102/nft155/handoff.md`。总负责人在隔离索引下复核根包 Wasm 和 JS 各 125 项，另用工作树版主包和 MSVC 补跑 Native 调试、发布各 125 项。见 `_build/r155-20270102/handoff.md`。这些结果仅对应本地演练。
 
 **2027-01-01（UTC） · 总负责人完成 [M4.6 Ubuntu 专项](docs/m46.md#ubuntu-隔离内核补验)。** 用户单独授权的隔离补验已结束。两端重建与 4 份双向报告通过。四份文件各取 11 个端口，两轮共 176 条真实回环观测，128 放行、48 丢弃，均符合模型。M4.3 模拟与本次专门观测分列，保留原有默认限制，不自动重复实测。证据见本机 `_build/r7-linux-20270101/handoff.md` 和[最新日志](docs/development-log.md)。下方为 Windows 初验及历史记录。未推送、打标签或发布。
 
@@ -81,7 +89,7 @@
 | `probe/` | 独立模块，验证注册表调用。根目录测试不会替它运行 |
 | `pkg.generated.mbti` | 用 `moon info --target 'wasm,js'` 更新并审阅差异。不要手改生成文件 |
 
-在根目录和 probe 目录分别执行 `moon tree --json`，确认来源为 registry、版本为 0.3.0。按 README 运行两端检查和测试，以及 release 产物的四包回放，逐行比对 `fixtures/expected.txt`。原始输入修改后同步审查手写预期，不要用当前实现直接重写预期。
+主包实装后在根目录、`probe/` 和 `m44/` 分别执行 `moon tree --json`，确认 Fwcheck 均来自 registry 且版本为 0.5.0。按 README 运行两端检查和测试，以及 release 产物的四包回放，逐行比对 `fixtures/expected.txt`。原始输入修改后同步审查手写预期，不要用当前实现直接重写预期。
 
 [CI 工作流](https://github.com/Dieci-Faust/Moon-Nftcheck/blob/main/.github/workflows/ci.yml) 使用 Windows、Linux 和 Apple Silicon macOS。仅把有实际运行记录的平台标为通过。Wasm 和 JS 共用实现，单独报告结果。新增阶段写入开发日志，列出未验证范围。仓库不跟踪 `.mooncakes/`、`_build/` 或自动生成的 `fixture_*_test.mbt`。
 

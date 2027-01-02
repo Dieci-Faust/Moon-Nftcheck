@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = "49b13140ccc70ab95dfd2f175961d8ca1ab65c49d4d4c0e05ee1c52f87588141"
 # Pin the read-only M4.5 extension separately from the original model.
 DPORT_CUTS = "379ac1dc65d4ab4ded26c1fa1144aa637484292ce09ecb84e1e69cb47ac462cf"
+# R15.5 changes only the two versions in moon.mod. Keep the M4.3 plan immutable.
+MODULE_020 = "2033e2ec3a93c1be46077c457c0b5486f903a8a5dc0da5192aeb84cbbed29e9e"
 COUNTERS = ("input", "rule4", "rule5", "fallthrough", "accepted")
 MAX_BYTES = 256 * 1024
 
@@ -53,7 +55,14 @@ def load_manifest(root=ROOT):
             "model source inventory changed")
     pinned(root / "dport_cuts.mbt", DPORT_CUTS)
     for name, digest in plan["model_sha256"].items():
-        pinned(root / name, digest)
+        if name == "moon.mod":
+            module = pinned(root / name, MODULE_020)
+            original = module.replace(b'version = "0.2.0"', b'version = "0.1.0"', 1)
+            original = original.replace(b"moon_fwcheck@0.5.0", b"moon_fwcheck@0.3.0", 1)
+            require(hashlib.sha256(original).hexdigest() == digest,
+                    "moon.mod differs from M4.3 beyond the reviewed versions")
+        else:
+            pinned(root / name, digest)
     files = {name: pinned(fixtures / name, digest)
              for name, digest in plan["fixtures_sha256"].items()}
     queries = {name: read_json(raw) for name, raw in files.items() if name.endswith(".json")}

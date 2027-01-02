@@ -1,5 +1,6 @@
 """M4.3 offline tests. Every counter example, including every fault, is simulated."""
 
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -48,6 +49,15 @@ class PlanTests(unittest.TestCase):
             with self.subTest(path=path), patch.object(Path, "read_bytes", changed):
                 with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
                     check.load_manifest()
+
+    def test_historical_module_cannot_replace_current_module(self):
+        path = check.ROOT / "moon.mod"
+        read = Path.read_bytes
+        old = read(path).replace(b"0.2.0", b"0.1.0").replace(b"0.5.0", b"0.3.0")
+        self.assertEqual(hashlib.sha256(old).hexdigest(), PLAN["model_sha256"]["moon.mod"])
+        with patch.object(Path, "read_bytes", lambda p: old if p == path else read(p)):
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                check.load_manifest()
 
     def test_extension_is_required_and_no_other_source_is_allowed(self):
         original = Path.glob

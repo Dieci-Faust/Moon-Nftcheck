@@ -1,8 +1,8 @@
 # M4.1 · 单个 TCP 目的端口闭区间
 
-本地源码的验收约定。已发布的 0.1.0 仍只接受单个数值端口。本节只扩展 nft 的 `tcp dport`，不改变五元组 JSON、iptables 保存格式或[多链契约](multichain.md)。
+0.2.0 支持单个闭区间，0.1.0 只接受单个数值端口。本节只扩展 nft 的 `tcp dport`，不改变五元组 JSON、iptables 保存格式或[多链契约](multichain.md)。
 
-[M4.2](port-sets.md)另支持花括号内的匿名数值集合。区间本身可用[当前源码](../candidate_test.mbt)和[注册表对照](consumer.md)分开复测。
+[M4.2](port-sets.md)另支持花括号内的匿名数值集合。区间本身可用[当前源码](../candidate_test.mbt)和[0.1.0 对照](consumer.md#m42-同版号隔离复验)分开复测。
 
 ## 手算回放
 
